@@ -48,6 +48,9 @@ struct MapScreen: View {
     /// Resolving a tapped Apple transit icon to our stop. While set, the
     /// map's plain tap handler (which sees the same tap) stands down.
     @State private var transitFeatureTask: Task<Void, Never>?
+    /// When an Apple labelled place was last tapped. The map's plain tap
+    /// handler sees the same touch and stands down for a moment after it.
+    @State private var featureTapAt: ContinuousClock.Instant?
     /// The slide-in layers panel (top-left button).
     @State private var isLayersPanelOpen = false
     /// Long-press pin, shown while the quick-add sheet is open.
@@ -225,7 +228,7 @@ struct MapScreen: View {
                 },
                 onTapCluster: zoom(to:),
                 onTapStop: { stop in viewModel.showTransitArrivals(for: stop) },
-                onTapTransitFeature: handleTransitFeatureTap,
+                onTapFeature: handleFeatureTap,
                 onTap: handleTap,
                 onLongPress: handleLongPress,
                 onCameraSettled: { region in
@@ -703,6 +706,9 @@ struct MapScreen: View {
     /// detail; otherwise the place sheet opens at once and looks up the
     /// place there (no status floats over the map).
     private func handleTap(_ screenPoint: CGPoint, _ coordinate: CLLocationCoordinate2D?, _ proxy: MapProxy) {
+        // The touch was on an Apple labelled place, whose own handler opens
+        // it. Checked first so a Mac click there doesn't close that card.
+        if MapFeatureTap.plainTapStandsDown(featureTapAt: featureTapAt) { return }
         // First tap on the map only dismisses the keyboard.
         if isSearchFocused {
             isSearchFocused = false
@@ -730,7 +736,8 @@ struct MapScreen: View {
             // Short disambiguation window: a tap on a pin or stop also reaches
             // the map's tap gesture, and their own handler sets the sheet.
             try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled, viewModel.activeSheet == nil, transitFeatureTask == nil else { return }
+            guard !Task.isCancelled, viewModel.activeSheet == nil, transitFeatureTask == nil,
+                  !MapFeatureTap.plainTapStandsDown(featureTapAt: featureTapAt) else { return }
             if let hitStop {
                 viewModel.showTransitArrivals(for: hitStop)
                 return
@@ -754,12 +761,38 @@ struct MapScreen: View {
         }
     }
 
-    /// Tap on Apple's own station / stop icon: open our timetable for the
-    /// stop it stands for (matched by name and distance), else the place
-    /// sheet, as a tap there did before.
-    private func handleTransitFeatureTap(_ feature: MapFeature) {
-        if viewModel.activeSheet != nil { return }
+    /// Tap on one of Apple's labelled places. A station / stop icon opens
+    /// our timetable for the stop it stands for (matched by name and
+    /// distance), else the place sheet; any other place opens that place,
+    /// not whatever is nearest the finger (`MapFeatureTap`).
+    private func handleFeatureTap(_ feature: MapFeature) {
+        featureTapAt = .now
         cancelLookup()
+        // First tap on the map only dismisses the keyboard, as a plain tap does.
+        if isSearchFocused {
+            isSearchFocused = false
+            return
+        }
+        if let sheet = viewModel.activeSheet {
+            #if targetEnvironment(macCatalyst)
+            // As a plain click on the map does (see `handleTap`).
+            if sheet.isMapCard { viewModel.dismissSheet() }
+            #else
+            _ = sheet
+            #endif
+            return
+        }
+        switch MapFeatureTap.route(for: feature.pointOfInterestCategory) {
+        case .place:
+            transitFeatureTask?.cancel()
+            transitFeatureTask = nil
+            viewModel.lookUpPlace(feature)
+        case .transitStop:
+            openTransitFeature(feature)
+        }
+    }
+
+    private func openTransitFeature(_ feature: MapFeature) {
         transitFeatureTask?.cancel()
         let coordinate = feature.coordinate
         let title = feature.title
@@ -772,7 +805,7 @@ struct MapScreen: View {
             if let stop = transitStore.nearestStop(to: coordinate, title: title) {
                 viewModel.showTransitArrivals(for: stop)
             } else {
-                viewModel.lookUpPlace(at: coordinate)
+                viewModel.lookUpPlace(feature)
             }
         }
     }
@@ -1038,8 +1071,8 @@ struct MapScreen: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .mapCardCloseButton { viewModel.dismissSheet() }
 
-        case .poiLookup(let coordinate):
-            POILookupSheet(coordinate: coordinate, onDismiss: { viewModel.dismissSheet() },
+        case .poiLookup(let coordinate, let feature):
+            POILookupSheet(coordinate: coordinate, feature: feature, onDismiss: { viewModel.dismissSheet() },
                            onDirections: { viewModel.showDirections(to: $0) },
                            onOpenStop: { viewModel.showTransitArrivals(for: $0) })
                 .presentationDetents([.fraction(0.25), .medium, .large])

@@ -1,5 +1,6 @@
 import Foundation
 import MapKit
+import SwiftUI
 
 /// Resolves a tapped coordinate to the nearest Apple Maps item: a tight POI
 /// search, then a wider one, then reverse geocoding as a last resort. The
@@ -20,6 +21,23 @@ enum POILookup {
             return mapItem
         }
         return nil
+    }
+
+    /// The place behind one of Apple's labelled map features: the feature's
+    /// own map item, else a search by its label near its icon, else the
+    /// nearest place to its icon. Never the tap point, which can sit nearer a
+    /// neighbouring, unlabelled place (`MapFeatureTap`).
+    static func item(for feature: MapFeature) async -> MKMapItem? {
+        if let item = try? await MKMapItemRequest(feature: feature).mapItem {
+            return item
+        }
+        guard !Task.isCancelled else { return nil }
+        if let title = feature.title, !title.isEmpty,
+           let named = await item(named: title, near: feature.coordinate) {
+            return named
+        }
+        guard !Task.isCancelled else { return nil }
+        return await nearestItem(to: feature.coordinate)
     }
 
     /// The Apple Maps result called `name` closest to `coordinate` (a recent
