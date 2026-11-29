@@ -27,6 +27,7 @@ enum POILookup {
     /// own map item, else a search by its label near its icon, else the
     /// nearest place to its icon. Never the tap point, which can sit nearer a
     /// neighbouring, unlabelled place (`MapFeatureTap`).
+    @MainActor
     static func item(for feature: MapFeature) async -> MKMapItem? {
         if let item = try? await MKMapItemRequest(feature: feature).mapItem {
             return item
