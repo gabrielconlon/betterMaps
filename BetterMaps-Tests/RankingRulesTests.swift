@@ -202,6 +202,33 @@ final class RankingRulesTests: XCTestCase {
                        "Quiet roads", "the cycling provider's words win")
     }
 
+    func testFastestCycleAndRideIsKeptAndTagged() {
+        let cycleRail = journey("cycleRail", [(.bike, 12), (.rail, 40), (.walk, 5)], startOffset: 30)
+        let slowBike = journey("bikeLeg", [(.bike, 8), (.bus, 70), (.walk, 2)])
+        let filler = (0..<10).map { journey("bus\($0)", [(.walk, 2), (.bus, 20 + $0), (.walk, 2)]) }
+        let ctx = RankingContext(enabledModes: [.bus, .rail], cycleWithTransit: true)
+        let ranked = RankingRules.rank(filler + [slowBike, cycleRail], context: ctx)
+        let row = ranked.itineraries.first { $0.id == "cycleRail" }
+        XCTAssertEqual(row?.reason, "Fastest by Rail", "a network's own chip wins")
+        XCTAssertFalse(ranked.itineraries.contains { $0.id == "bikeLeg" }, "only the fastest cycle-and-ride is kept")
+
+        let busOnly = RankingRules.rank(filler + [slowBike], context: RankingContext(enabledModes: [], cycleWithTransit: true))
+        XCTAssertEqual(busOnly.itineraries.first { $0.id == "bikeLeg" }?.reason, RankingRules.cycleAndRideReason)
+        XCTAssertTrue(busOnly.guaranteedIds.contains("bikeLeg"), "kept past the cap and previewed")
+        XCTAssertFalse(RankingRules.rank(filler + [slowBike], context: RankingContext()).itineraries.contains { $0.id == "bikeLeg" },
+                       "off, it has no guarantee")
+    }
+
+    func testFastestByBikeMeansTheWholeWayCycle() {
+        let cycleBus = journey("cycleBus", [(.bike, 5), (.bus, 10)])
+        let bikeLeg = Leg(id: "b", mode: .bike, fromName: "A", toName: "B", start: t0,
+                          end: t0.addingTimeInterval(3000), durationSeconds: 3000)
+        let bike = Itinerary(id: "bike", legs: [bikeLeg], start: t0, end: t0.addingTimeInterval(3000),
+                             durationSeconds: 3000, transfers: 0, walkSeconds: 0, bikeSeconds: 3000)
+        let ranked = RankingRules.rank(heustonSet + [cycleBus, bike], context: context(preferRail: false, enabled: [.bike]))
+        XCTAssertEqual(ranked.itineraries.first { $0.id == "bike" }?.reason, "Fastest by Bike")
+    }
+
     // MARK: Determinism
 
     func testTiesAreDeterministicAcrossRuns() {

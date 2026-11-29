@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The travel preferences people change per trip: how far to walk (a slider
 /// up to "any distance"), which networks, a direct cycle option and its
-/// style. A pure value view used in the sheet's Options disclosure and, with
+/// style, and cycling as part of a transit journey. A pure value view used in the sheet's Options disclosure and, with
 /// the rarely changed options added, in Settings (`DirectionsSettingsControls`).
 /// Every change hands back a whole snapshot.
 struct DirectionsTripControls: View {
@@ -119,6 +119,37 @@ struct DirectionsTripControls: View {
                 }
                 .padding(.vertical, 4)
             }
+
+            Toggle(isOn: Binding(
+                get: { prefs.cycleWithTransit.isOn },
+                set: { onChange(prefs.replacing(cycleWithTransit: $0 ? .parkAtStop : .off)) }
+            )) {
+                Label("Offer cycling with transit", systemImage: "bicycle.circle")
+                    .font(.subheadline)
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("directions.bikeWithTransit")
+
+            VStack(alignment: .leading, spacing: 6) {
+                if prefs.cycleWithTransit.isOn {
+                    Picker("With the bike", selection: Binding(
+                        get: { prefs.cycleWithTransit },
+                        set: { onChange(prefs.replacing(cycleWithTransit: $0)) }
+                    )) {
+                        ForEach(CycleWithTransit.allCases.filter(\.isOn)) { choice in
+                            Text(choice.displayName).tag(choice)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityIdentifier("directions.bikeWithTransitChoice")
+                }
+                Text(prefs.cycleWithTransit.help)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, 4)
         }
     }
 }

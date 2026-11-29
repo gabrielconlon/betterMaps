@@ -184,7 +184,8 @@ struct DirectionsSheet: View {
     private var optionsSummary: String {
         let modes = DirectionsControlsOrder.modes.filter { model.prefs.enabledModes.contains($0) }
         let modeText = modes.isEmpty ? "no transit" : modes.map(\.displayName).joined(separator: ", ")
-        return "\(model.prefs.walkToleranceLabel) · \(modeText)"
+        let bikeText = model.prefs.cycleWithTransit.isOn ? " · bike + transit" : ""
+        return "\(model.prefs.walkToleranceLabel) · \(modeText)\(bikeText)"
     }
 
     @ViewBuilder

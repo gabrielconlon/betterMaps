@@ -107,6 +107,25 @@ final class DirectionsPreferencesTests: XCTestCase {
         XCTAssertGreaterThan(prefs.updatedAt, before)
     }
 
+    func testCycleWithTransitRoundTripsThroughTheModesList() {
+        let prefs = DirectionsPreferences()
+        XCTAssertEqual(prefs.snapshot.cycleWithTransit, .off, "off by default")
+        prefs.apply(snapshot().replacing(cycleWithTransit: .bringOnBoard))
+        XCTAssertEqual(prefs.enabledModesRaw, ["bus", "cycleWithTransit.onBoard", "dart"],
+                       "stored beside the networks: no new synced field")
+        XCTAssertEqual(prefs.snapshot.cycleWithTransit, .bringOnBoard)
+        XCTAssertEqual(prefs.snapshot.enabledModes, [.bus, .dart], "the token is not a network")
+        prefs.apply(prefs.snapshot.replacing(cycleWithTransit: .parkAtStop))
+        XCTAssertEqual(prefs.enabledModesRaw, ["bus", "cycleWithTransit.park", "dart"])
+        prefs.apply(prefs.snapshot.replacing(cycleWithTransit: .off))
+        XCTAssertEqual(prefs.enabledModesRaw, ["bus", "dart"])
+    }
+
+    func testCycleWithTransitOnBoardWinsAMergedList() {
+        XCTAssertEqual(CycleWithTransit.from(storedModes: ["cycleWithTransit.park", "cycleWithTransit.onBoard"]), .bringOnBoard)
+        XCTAssertEqual(CycleWithTransit.from(storedModes: ["bus", "bike"]), .off)
+    }
+
     func testUnknownCyclingStyleReadsAsQuiet() {
         let prefs = DirectionsPreferences()
         XCTAssertEqual(prefs.cyclingStyleRaw, "quiet", "the stored default")

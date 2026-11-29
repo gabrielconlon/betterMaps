@@ -75,6 +75,41 @@ final class MotisQueryTests: XCTestCase {
         XCTAssertEqual(q.count, 10)
     }
 
+    func testCycleWithTransitOffSendsNoAccessModes() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(bike: false))))
+        XCTAssertNil(q["preTransitModes"])
+        XCTAssertNil(q["postTransitModes"])
+        XCTAssertNil(q["requireBikeTransport"])
+    }
+
+    func testParkAtStopCyclesBeforeTheFirstRideOnly() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(bike: false).replacing(cycleWithTransit: .parkAtStop))))
+        XCTAssertEqual(q["preTransitModes"], "WALK,BIKE")
+        XCTAssertNil(q["postTransitModes"], "the bike stays at the first stop")
+        XCTAssertNil(q["requireBikeTransport"], "any service, since the bike is not carried")
+        XCTAssertEqual(q["maxPreTransitTime"], "1200", "a short walk limit still lets the bike reach a station")
+        XCTAssertEqual(q["maxPostTransitTime"], "600")
+        XCTAssertEqual(q.count, 11)
+    }
+
+    func testBringOnBoardCyclesAtBothEndsOnBikeCarryingServices() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(bike: false, walk: 30).replacing(cycleWithTransit: .bringOnBoard))))
+        XCTAssertEqual(q["preTransitModes"], "WALK,BIKE")
+        XCTAssertEqual(q["postTransitModes"], "WALK,BIKE")
+        XCTAssertEqual(q["requireBikeTransport"], "true")
+        XCTAssertEqual(q["maxPreTransitTime"], "1800", "a longer walk limit is kept")
+        XCTAssertEqual(q["maxPostTransitTime"], "1800")
+    }
+
+    func testOverrideTurnsCycleWithTransitOffForOneRequest() throws {
+        var r = request(prefs(bike: false).replacing(cycleWithTransit: .bringOnBoard))
+        r.cycleWithTransitOverride = .off
+        let q = try items(MotisQuery.url(for: r))
+        XCTAssertNil(q["preTransitModes"])
+        XCTAssertNil(q["requireBikeTransport"])
+        XCTAssertEqual(q["maxPreTransitTime"], "600")
+    }
+
     func testNoTransitModesSendsEmptyTransitModes() throws {
         let url = MotisQuery.url(for: request(prefs(modes: [])))
         let q = try items(url)

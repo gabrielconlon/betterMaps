@@ -348,7 +348,9 @@ final class DirectionsViewModel {
     /// (Luas included, since it is how most people reach a DART station).
     /// Then one probe per network family the user has on, with no walk
     /// limit, so the fastest bus, tram and train are always among the
-    /// options whatever the limit. A probe that would repeat an earlier
+    /// options whatever the limit. The probes walk at both ends: cycling
+    /// with transit rides on the base and the rail probe only, adding
+    /// cycling options rather than replacing the walking ones. A probe that would repeat an earlier
     /// request (same networks, same limit) is dropped, keeping a search at
     /// `maxPlanCalls` or fewer. `rainAdjusted` swaps the user's walk limit
     /// for the rain limit on the base and the rail probe and leaves the
@@ -363,6 +365,7 @@ final class DirectionsViewModel {
             let repeats = result.contains {
                 $0.effectiveTransitModes == probe.effectiveTransitModes
                     && $0.effectiveWalkToleranceMinutes == probe.effectiveWalkToleranceMinutes
+                    && $0.effectiveCycleWithTransit == probe.effectiveCycleWithTransit
             }
             if !repeats { result.append(probe) }
         }
@@ -380,6 +383,7 @@ final class DirectionsViewModel {
             var probe = base
             probe.transitModesOverride = modes
             probe.walkToleranceOverrideMinutes = DirectionsPreferencesSnapshot.noWalkLimit
+            probe.cycleWithTransitOverride = .off
             add(probe)
         }
         assert(result.count <= maxPlanCalls)
@@ -430,6 +434,7 @@ final class DirectionsViewModel {
         request.time = base.time.addingTimeInterval(-lateSearchLead)
         request.transitModesOverride = family
         request.walkToleranceOverrideMinutes = DirectionsPreferencesSnapshot.noWalkLimit
+        request.cycleWithTransitOverride = .off
         return request
     }
 
@@ -735,7 +740,8 @@ final class DirectionsViewModel {
             walkToleranceSeconds: rainAdjusted ? Self.rainWalkSeconds : prefs.walkToleranceSeconds,
             enabledModes: enabled,
             arriveBy: !departNow && arriveBy,
-            arriveByTime: time)
+            arriveByTime: time,
+            cycleWithTransit: prefs.cycleWithTransit.isOn)
     }
 
     private func publish(_ outcome: Result<PlanOutcome, Error>) {
@@ -873,7 +879,8 @@ extension DirectionsPreferencesSnapshot {
                    allowBikeDirect: Bool? = nil, maxTransfers: Int? = nil,
                    preferRail: Bool? = nil, preferRailWalkCeilingMinutes: Int? = nil,
                    rainAware: Bool? = nil, rainProbabilityThreshold: Int? = nil,
-                   cyclingStyle: CyclingStyle? = nil) -> DirectionsPreferencesSnapshot {
+                   cyclingStyle: CyclingStyle? = nil,
+                   cycleWithTransit: CycleWithTransit? = nil) -> DirectionsPreferencesSnapshot {
         DirectionsPreferencesSnapshot(
             walkToleranceMinutes: walkToleranceMinutes ?? self.walkToleranceMinutes,
             enabledModes: enabledModes ?? self.enabledModes,
@@ -883,7 +890,8 @@ extension DirectionsPreferencesSnapshot {
             preferRailWalkCeilingMinutes: preferRailWalkCeilingMinutes ?? self.preferRailWalkCeilingMinutes,
             rainAware: rainAware ?? self.rainAware,
             rainProbabilityThreshold: rainProbabilityThreshold ?? self.rainProbabilityThreshold,
-            cyclingStyle: cyclingStyle ?? self.cyclingStyle
+            cyclingStyle: cyclingStyle ?? self.cyclingStyle,
+            cycleWithTransit: cycleWithTransit ?? self.cycleWithTransit
         )
     }
 }
