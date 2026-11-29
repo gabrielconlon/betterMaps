@@ -40,7 +40,9 @@ enum MotisQuery {
         }
         // Cycling with transit. Parking at the stop cycles only before the
         // first ride; a bike brought on board can cycle at both ends, and
-        // then every service ridden must carry bikes. Off, nothing is sent
+        // `effectiveTransitModes` has already cut the networks to the ones
+        // that take bikes (see `CycleWithTransit.bringOnBoard` for why not
+        // `requireBikeTransport`). Off, nothing is sent
         // and the engine walks at both ends, as it always has.
         switch request.effectiveCycleWithTransit {
         case .off:
@@ -51,7 +53,6 @@ enum MotisQuery {
         case .bringOnBoard:
             items.append(URLQueryItem(name: "preTransitModes", value: "WALK,BIKE"))
             items.append(URLQueryItem(name: "postTransitModes", value: "WALK,BIKE"))
-            items.append(URLQueryItem(name: "requireBikeTransport", value: "true"))
             setItem("maxPreTransitTime", String(max(walkSeconds, minCycleToStopSeconds)), in: &items)
             setItem("maxPostTransitTime", String(max(walkSeconds, minCycleToStopSeconds)), in: &items)
         }

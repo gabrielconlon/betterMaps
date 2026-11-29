@@ -9,9 +9,15 @@ enum CycleWithTransit: String, Codable, Sendable, CaseIterable, Identifiable {
     /// Cycle to the first stop and leave the bike there; walk at the far end.
     /// The bike is not carried, so every service qualifies.
     case parkAtStop
-    /// Take the bike on board and cycle at either end. Only services that
-    /// carry bikes qualify (MOTIS `requireBikeTransport`).
+    /// Take the bike on board and cycle at either end, on DART and trains
+    /// only. Not `requireBikeTransport`: no Irish feed in Transitous says
+    /// which services carry bikes, so that flag found no journey at all
+    /// (Drumcondra to Kildare, 2026-11-29). Irish Rail and DART take bikes
+    /// outside peak times; buses and the Luas do not.
     case bringOnBoard
+
+    /// The networks a bike can come on.
+    static let bikeCarryingModes: Set<TransitMode> = [.dart, .rail]
 
     var id: String { rawValue }
 
@@ -34,7 +40,7 @@ enum CycleWithTransit: String, Codable, Sendable, CaseIterable, Identifiable {
         case .parkAtStop:
             return "Cycle to the first stop and lock the bike there; any service works, and you walk at the other end."
         case .bringOnBoard:
-            return "Cycle at both ends and take the bike with you; only services that carry bikes are offered."
+            return "Cycle at both ends and take the bike on the DART or train. Bikes aren't allowed at peak times on most trains."
         }
     }
 

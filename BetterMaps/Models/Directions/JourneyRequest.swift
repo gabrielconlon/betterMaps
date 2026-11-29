@@ -49,9 +49,12 @@ struct JourneyRequest: Sendable {
     }
 
     /// The networks this request may ride: the override, else the
-    /// preferences' transit modes.
+    /// preferences' transit modes; with the bike brought on board, only the
+    /// ones that carry it.
     var effectiveTransitModes: Set<TransitMode> {
-        transitModesOverride?.filter(\.isTransit) ?? preferences.allowedTransitModes
+        let modes = transitModesOverride?.filter(\.isTransit) ?? preferences.allowedTransitModes
+        return effectiveCycleWithTransit == .bringOnBoard
+            ? modes.intersection(CycleWithTransit.bikeCarryingModes) : modes
     }
 
     /// The walk limit this request plans with, in minutes; 0 means none.

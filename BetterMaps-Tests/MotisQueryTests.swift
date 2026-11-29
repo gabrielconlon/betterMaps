@@ -92,11 +92,12 @@ final class MotisQueryTests: XCTestCase {
         XCTAssertEqual(q.count, 11)
     }
 
-    func testBringOnBoardCyclesAtBothEndsOnBikeCarryingServices() throws {
+    func testBringOnBoardCyclesAtBothEndsOnTrainsOnly() throws {
         let q = try items(MotisQuery.url(for: request(prefs(bike: false, walk: 30).replacing(cycleWithTransit: .bringOnBoard))))
         XCTAssertEqual(q["preTransitModes"], "WALK,BIKE")
         XCTAssertEqual(q["postTransitModes"], "WALK,BIKE")
-        XCTAssertEqual(q["requireBikeTransport"], "true")
+        XCTAssertEqual(q["transitModes"], "RAIL", "buses and the Luas don't take bikes")
+        XCTAssertNil(q["requireBikeTransport"], "no Irish feed marks bike carriage: the flag finds nothing")
         XCTAssertEqual(q["maxPreTransitTime"], "1800", "a longer walk limit is kept")
         XCTAssertEqual(q["maxPostTransitTime"], "1800")
     }
@@ -106,7 +107,7 @@ final class MotisQueryTests: XCTestCase {
         r.cycleWithTransitOverride = .off
         let q = try items(MotisQuery.url(for: r))
         XCTAssertNil(q["preTransitModes"])
-        XCTAssertNil(q["requireBikeTransport"])
+        XCTAssertEqual(q["transitModes"], "BUS,COACH,TRAM,RAIL", "walking, every network again")
         XCTAssertEqual(q["maxPreTransitTime"], "600")
     }
 
