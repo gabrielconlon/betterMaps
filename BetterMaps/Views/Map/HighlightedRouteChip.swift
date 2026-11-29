@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "MU1 · ✕" capsule under the Layers button while a transit route is drawn.
+/// "MU1 · ✕" capsule just above the search sheet while a transit route is drawn.
 /// A drawn route used to be clearable only by finding the chip that drew it
 /// again; this is the one place that always shows it and always clears it.
 /// With `prefix: nil` the same chip stands for a drawn directions option.

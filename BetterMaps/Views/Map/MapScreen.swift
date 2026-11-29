@@ -217,6 +217,7 @@ struct MapScreen: View {
                 mapScope: mapScope,
                 transitStore: transitStore,
                 droppedPin: droppedPin,
+                searchPin: searchPin,
                 onTapPlace: { id in
                     if store.output.places.contains(where: { $0.id == id && $0.showsOverlap }) {
                         markHintDone(.overlap)
@@ -256,10 +257,11 @@ struct MapScreen: View {
                       isLayersOpen: isLayersPanelOpen,
                       onToggleLayers: { setLayersPanel(open: !isLayersPanelOpen) },
                       draftChip: draftChip,
-                      routeChip: routeChip,
                       canLocateUser: canLocateUser,
                       onRequestLocation: locateUser)
                 .animation(.easeInOut(duration: 0.2), value: draftStore.hasDraft)
+
+            bottomRouteChip
                 .animation(.easeInOut(duration: 0.2), value: transitStore.highlightedRouteId)
                 .animation(.easeInOut(duration: 0.2), value: directionsDrawn)
 
@@ -583,6 +585,30 @@ struct MapScreen: View {
         guard transitStore.highlightedRouteId != nil else { return nil }
         return HighlightedRouteChip(label: transitStore.highlightedRouteLabel,
                                     onClear: { transitStore.clearHighlightedRoute() })
+    }
+
+    /// The route / directions chip, just above the search sheet's bar rather
+    /// than under the Layers button: it belongs with the search it stands
+    /// for, and up top it hid the north of the route (Gabe, 2026-11-29).
+    /// Hidden while the sheet is expanded or a card covers the bottom, and
+    /// while the layers panel reaches down over it.
+    @ViewBuilder
+    private var bottomRouteChip: some View {
+        if let routeChip, sheetDetent != .expanded, !isRouterSheetOpen, !isLayersPanelOpen {
+            routeChip
+                .padding(.horizontal, 12)
+                .padding(.bottom, sheetHeight + 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .transition(.opacity)
+        }
+    }
+
+    /// An Apple Maps search result's card is open: its pin, so the result is
+    /// on the map even where Apple draws no icon of its own, and alongside a
+    /// drawn journey (Gabe, 2026-11-29: GLASS BOTTLE opened with no pin).
+    private var searchPin: SearchPin? {
+        guard case .poiDetail(let item) = viewModel.activeSheet else { return nil }
+        return SearchPin(name: item.name ?? "Search result", coordinate: item.placemark.coordinate)
     }
 
     /// The chip's label: the card comes back on the search the map shows.
