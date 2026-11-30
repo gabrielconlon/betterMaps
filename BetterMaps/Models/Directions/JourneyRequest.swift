@@ -20,12 +20,19 @@ struct JourneyRequest: Sendable {
     /// Walk limit to plan with instead of `preferences.walkToleranceMinutes`;
     /// `DirectionsPreferencesSnapshot.noWalkLimit` (0) lifts the limit.
     var walkToleranceOverrideMinutes: Int? = nil
+    /// Cycling with transit to plan with instead of
+    /// `preferences.cycleWithTransit`. The no-limit network probes plan
+    /// with `.off`, so walking options stay in the list beside the cycling
+    /// ones (and a network whose timetable says nothing about bikes still
+    /// shows when the bike is to be brought on board).
+    var cycleWithTransitOverride: CycleWithTransit? = nil
 
     init(origin: CLLocationCoordinate2D, destination: CLLocationCoordinate2D,
          time: Date = Date(), arriveBy: Bool = false,
          preferences: DirectionsPreferencesSnapshot = .default,
          transitModesOverride: Set<TransitMode>? = nil,
-         walkToleranceOverrideMinutes: Int? = nil) {
+         walkToleranceOverrideMinutes: Int? = nil,
+         cycleWithTransitOverride: CycleWithTransit? = nil) {
         self.origin = origin
         self.destination = destination
         self.time = time
@@ -33,12 +40,21 @@ struct JourneyRequest: Sendable {
         self.preferences = preferences
         self.transitModesOverride = transitModesOverride
         self.walkToleranceOverrideMinutes = walkToleranceOverrideMinutes
+        self.cycleWithTransitOverride = cycleWithTransitOverride
+    }
+
+    /// Whether this request may cycle to or from its stops.
+    var effectiveCycleWithTransit: CycleWithTransit {
+        cycleWithTransitOverride ?? preferences.cycleWithTransit
     }
 
     /// The networks this request may ride: the override, else the
-    /// preferences' transit modes.
+    /// preferences' transit modes; with the bike brought on board, only the
+    /// ones that carry it.
     var effectiveTransitModes: Set<TransitMode> {
-        transitModesOverride?.filter(\.isTransit) ?? preferences.allowedTransitModes
+        let modes = transitModesOverride?.filter(\.isTransit) ?? preferences.allowedTransitModes
+        return effectiveCycleWithTransit == .bringOnBoard
+            ? modes.intersection(CycleWithTransit.bikeCarryingModes) : modes
     }
 
     /// The walk limit this request plans with, in minutes; 0 means none.

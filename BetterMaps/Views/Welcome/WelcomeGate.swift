@@ -75,7 +75,8 @@ enum WelcomeSummary {
             Line(title: "On the map", value: kinds.isEmpty ? "No transit yet" : kinds.joined(separator: ", ")),
             Line(title: "Walking", value: prefs.walkToleranceLabel),
             Line(title: "Travel by", value: modes.isEmpty ? "No networks" : modes.joined(separator: ", ")),
-            Line(title: "Cycling the whole way", value: prefs.allowBikeDirect ? "On" : "Off")
+            Line(title: "Cycling the whole way", value: prefs.allowBikeDirect ? "On" : "Off"),
+            Line(title: "Cycling with transit", value: prefs.cycleWithTransit.isOn ? prefs.cycleWithTransit.displayName : "Off")
         ]
     }
 }

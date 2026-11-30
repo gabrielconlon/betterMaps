@@ -716,6 +716,24 @@ final class DirectionsViewModelTests: XCTestCase {
         XCTAssertEqual(relaxed.map(\.transitModesOverride), [nil, [.dart], [.bus]])
     }
 
+    func testCycleWithTransitRidesOnTheBaseAndRailProbeOnly() {
+        var base = JourneyRequest(origin: heuston.coordinate, destination: dunLaoghaire.coordinate, preferences: .default)
+        base.preferences = DirectionsPreferencesSnapshot.default.replacing(cycleWithTransit: .parkAtStop)
+        let plan = DirectionsViewModel.requests(for: base)
+        XCTAssertEqual(plan.count, 5)
+        XCTAssertEqual(plan.map(\.effectiveCycleWithTransit),
+                       [.parkAtStop, .parkAtStop, .off, .off, .off],
+                       "the no-limit probes walk, so walking options stay beside the cycling ones")
+        XCTAssertEqual(DirectionsViewModel.lateRequest(for: base, family: [.bus]).effectiveCycleWithTransit, .off)
+
+        // With no walk limit the DART probe no longer repeats the rail probe:
+        // one cycles, the other walks.
+        base.preferences = base.preferences.replacing(walkToleranceMinutes: 0, enabledModes: [.bus, .dart])
+        let relaxed = DirectionsViewModel.requests(for: base)
+        XCTAssertEqual(relaxed.map(\.transitModesOverride), [nil, [.dart], [.bus], [.dart]])
+        XCTAssertLessThanOrEqual(relaxed.count, DirectionsViewModel.maxPlanCalls)
+    }
+
     func testMergeKeepsBaseFirstAndDropsDuplicates() async throws {
         let shared = makeItinerary("shared", minutes: 40, modes: [.walk, .bus, .walk, .bus, .walk])
         let baseOnly = makeItinerary("base", minutes: 30, modes: [.walk, .bus, .walk, .bus, .walk])

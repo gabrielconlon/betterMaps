@@ -18,7 +18,8 @@ final class DirectionsPreferences {
     /// which are still steps.
     var walkToleranceMinutes: Int = 10
     /// `TransitMode.rawValue`s the planner may use. Stored as strings so a
-    /// future mode does not need a migration.
+    /// future mode does not need a migration. Also holds the
+    /// `CycleWithTransit.storageToken`, which no `TransitMode` reads.
     var enabledModesRaw: [String] = ["bus", "luas", "dart", "rail"]
     /// Offer a cycle-the-whole-way option alongside transit.
     var allowBikeDirect: Bool = false
@@ -54,7 +55,8 @@ final class DirectionsPreferences {
             preferRailWalkCeilingMinutes: preferRailWalkCeilingMinutes,
             rainAware: rainAware,
             rainProbabilityThreshold: rainProbabilityThreshold,
-            cyclingStyle: CyclingStyle(rawValue: cyclingStyleRaw) ?? .quiet
+            cyclingStyle: CyclingStyle(rawValue: cyclingStyleRaw) ?? .quiet,
+            cycleWithTransit: CycleWithTransit.from(storedModes: enabledModesRaw)
         )
     }
 
@@ -65,7 +67,7 @@ final class DirectionsPreferences {
 
     private func apply(_ s: DirectionsPreferencesSnapshot, at date: Date) {
         walkToleranceMinutes = s.walkToleranceMinutes
-        enabledModesRaw = s.enabledModes.map(\.rawValue).sorted()
+        enabledModesRaw = (s.enabledModes.map(\.rawValue) + [s.cycleWithTransit.storageToken].compactMap { $0 }).sorted()
         allowBikeDirect = s.allowBikeDirect
         maxTransfers = s.maxTransfers
         preferRail = s.preferRail
@@ -143,6 +145,8 @@ struct DirectionsPreferencesSnapshot: Sendable, Hashable, Codable {
     let rainProbabilityThreshold: Int
     /// How the cycle-the-whole-way route is chosen.
     let cyclingStyle: CyclingStyle
+    /// Whether transit journeys may start (or end) with a cycle.
+    let cycleWithTransit: CycleWithTransit
 
     static let `default` = DirectionsPreferencesSnapshot(
         walkToleranceMinutes: 10,
@@ -153,12 +157,14 @@ struct DirectionsPreferencesSnapshot: Sendable, Hashable, Codable {
         preferRailWalkCeilingMinutes: 20,
         rainAware: true,
         rainProbabilityThreshold: 50,
-        cyclingStyle: .quiet
+        cyclingStyle: .quiet,
+        cycleWithTransit: .off
     )
 
     init(walkToleranceMinutes: Int, enabledModes: Set<TransitMode>, allowBikeDirect: Bool,
          maxTransfers: Int, preferRail: Bool, preferRailWalkCeilingMinutes: Int,
-         rainAware: Bool, rainProbabilityThreshold: Int, cyclingStyle: CyclingStyle = .quiet) {
+         rainAware: Bool, rainProbabilityThreshold: Int, cyclingStyle: CyclingStyle = .quiet,
+         cycleWithTransit: CycleWithTransit = .off) {
         self.walkToleranceMinutes = Self.snapWalkTolerance(walkToleranceMinutes)
         self.enabledModes = enabledModes
         self.allowBikeDirect = allowBikeDirect
@@ -168,6 +174,7 @@ struct DirectionsPreferencesSnapshot: Sendable, Hashable, Codable {
         self.rainAware = rainAware
         self.rainProbabilityThreshold = min(max(rainProbabilityThreshold, 0), 100)
         self.cyclingStyle = cyclingStyle
+        self.cycleWithTransit = cycleWithTransit
     }
 
     /// Nearest of 5…45; 0 and anything over 45 mean no limit. An exact

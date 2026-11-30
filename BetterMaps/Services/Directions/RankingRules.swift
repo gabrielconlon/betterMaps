@@ -23,16 +23,20 @@ struct RankingContext: Sendable {
     /// as far as it must, and "arrive by 09:15" came back topped by the last
     /// DART of the night before.
     var arriveByTime: Date? = nil
+    /// Transit journeys may include a cycle: the fastest one that does is
+    /// kept in the list, tagged `cycleAndRideReason`.
+    var cycleWithTransit: Bool = false
 
     init(preferRail: Bool = false, railWalkCeilingSeconds: Int = 1200,
          walkToleranceSeconds: Int? = nil, enabledModes: Set<TransitMode> = [],
-         arriveBy: Bool = false, arriveByTime: Date? = nil) {
+         arriveBy: Bool = false, arriveByTime: Date? = nil, cycleWithTransit: Bool = false) {
         self.preferRail = preferRail
         self.railWalkCeilingSeconds = railWalkCeilingSeconds
         self.walkToleranceSeconds = walkToleranceSeconds
         self.enabledModes = enabledModes
         self.arriveBy = arriveBy
         self.arriveByTime = arriveByTime
+        self.cycleWithTransit = cycleWithTransit
     }
 
     /// The arrive-by target when ranking is arriving by a time.
@@ -63,6 +67,8 @@ struct RankedItineraries: Equatable, Sendable {
 enum RankingRules {
     static let railReason = "Rail"
     static let fastestByPrefix = "Fastest by "
+    /// The chip on the fastest option that mixes a cycle with transit.
+    static let cycleAndRideReason = "Bike + transit"
     /// The most options the sheet lists.
     static let maxResults = 8
     /// Arriving by a time, an option that gets there more than this long
@@ -100,6 +106,9 @@ enum RankingRules {
     /// 4. For every enabled mode the fastest option riding it stays in the
     ///    list, however it scored, tagged "Fastest by <mode>" unless it is
     ///    the first row (nothing to explain) or already the rail pin.
+    ///    The bike's fastest is the whole-way cycle only. With cycling with
+    ///    transit on, the fastest option that mixes the two stays as well,
+    ///    tagged `cycleAndRideReason` when nothing else names it.
     /// 5. The list is cut to `maxResults`, guarantees kept.
     /// Every other `reason` is cleared; this function owns the field. The one
     /// exception is a cycle-the-whole-way option, whose reason ("Quiet
@@ -129,28 +138,38 @@ enum RankingRules {
 
         // The fastest option per enabled mode, by duration alone.
         var fastestFor: [String: [TransitMode]] = [:]
+        // Bike means the whole-way cycle here: an option that only cycles to
+        // the station is a transit option, guaranteed below on its own terms.
         for mode in guaranteedModes where context.enabledModes.contains(mode) {
-            guard let best = indexed.filter({ rides($0.itinerary, mode) }).min(by: byDuration) else { continue }
+            let candidates = indexed.filter { mode == .bike ? isBikeOnly($0.itinerary) : rides($0.itinerary, mode) }
+            guard let best = candidates.min(by: byDuration) else { continue }
             fastestFor[best.itinerary.id, default: []].append(mode)
         }
+        var cycleAndRideId: Itinerary.ID?
+        if context.cycleWithTransit,
+           let best = indexed.filter({ isCycleAndRide($0.itinerary) }).min(by: byDuration) {
+            cycleAndRideId = best.itinerary.id
+        }
+        func isGuaranteed(_ id: Itinerary.ID) -> Bool { fastestFor[id] != nil || id == cycleAndRideId }
 
         var result: [Itinerary] = ordered.enumerated().map { position, entry in
             var itinerary = entry.itinerary
             itinerary.reason = reason(for: itinerary, position: position, pinned: pinnedIds.contains(itinerary.id),
-                                      fastestFor: fastestFor[itinerary.id])
+                                      fastestFor: fastestFor[itinerary.id],
+                                      cycleAndRide: itinerary.id == cycleAndRideId)
             return itinerary
         }
         if result.count > maxResults {
             // Guarantees stay wherever they ranked; the rest fill up to the cap.
-            var room = maxResults - result.filter { fastestFor[$0.id] != nil }.count
+            var room = maxResults - result.filter { isGuaranteed($0.id) }.count
             result = result.filter { itinerary in
-                if fastestFor[itinerary.id] != nil { return true }
+                if isGuaranteed(itinerary.id) { return true }
                 guard room > 0 else { return false }
                 room -= 1
                 return true
             }
         }
-        var guaranteed = Set(result.map(\.id)).filter { pinnedIds.contains($0) || fastestFor[$0] != nil }
+        var guaranteed = Set(result.map(\.id)).filter { pinnedIds.contains($0) || isGuaranteed($0) }
         if let first = result.first { guaranteed.insert(first.id) }
         return RankedItineraries(itineraries: result, guaranteedIds: guaranteed)
     }
@@ -200,13 +219,16 @@ enum RankingRules {
 
     /// The chip for one row. The rail pin says "Rail"; a cycle keeps the
     /// cycling provider's words when it has any; a per-mode fastest option
-    /// below the first row says "Fastest by <mode>"; anything else, nothing.
+    /// below the first row says "Fastest by <mode>"; the fastest that mixes
+    /// a cycle with transit, when it is not already named, says
+    /// `cycleAndRideReason`; anything else, nothing.
     private static func reason(for itinerary: Itinerary, position: Int, pinned: Bool,
-                               fastestFor modes: [TransitMode]?) -> String? {
+                               fastestFor modes: [TransitMode]?, cycleAndRide: Bool = false) -> String? {
         if pinned { return railReason }
         if isBikeOnly(itinerary), let given = itinerary.reason, !given.isEmpty { return given }
-        guard position > 0, let modes, let named = chipMode(for: itinerary, among: modes) else { return nil }
-        return fastestReason(named)
+        guard position > 0 else { return nil }
+        if let modes, let named = chipMode(for: itinerary, among: modes) { return fastestReason(named) }
+        return cycleAndRide ? cycleAndRideReason : nil
     }
 
     /// Duration plus double the walking beyond the user's limit. Arriving
@@ -255,6 +277,11 @@ enum RankingRules {
     /// Every leg is a cycle: the direct bike option.
     static func isBikeOnly(_ itinerary: Itinerary) -> Bool {
         !itinerary.legs.isEmpty && itinerary.legs.allSatisfy { $0.mode == .bike }
+    }
+
+    /// Cycles part of the way and rides transit the rest.
+    static func isCycleAndRide(_ itinerary: Itinerary) -> Bool {
+        rides(itinerary, .bike) && !itinerary.transitLegs.isEmpty
     }
 
     /// Rides only Luas/DART/Rail, with the walks at either end inside the

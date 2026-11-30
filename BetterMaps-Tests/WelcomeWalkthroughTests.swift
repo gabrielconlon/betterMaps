@@ -144,11 +144,18 @@ final class WelcomeWalkthroughTests: XCTestCase {
 
     func testSummaryLinesForDefaults() {
         let lines = WelcomeSummary.lines(prefs: .default, transitKinds: [])
-        XCTAssertEqual(lines.map(\.title), ["On the map", "Walking", "Travel by", "Cycling the whole way"])
+        XCTAssertEqual(lines.map(\.title), ["On the map", "Walking", "Travel by", "Cycling the whole way",
+                                         "Cycling with transit"])
         XCTAssertEqual(lines[0].value, "No transit yet")
         XCTAssertEqual(lines[1].value, DirectionsPreferencesSnapshot.default.walkToleranceLabel)
         XCTAssertEqual(lines[2].value, "Bus, Luas, DART, Rail")
         XCTAssertEqual(lines[3].value, DirectionsPreferencesSnapshot.default.allowBikeDirect ? "On" : "Off")
+        XCTAssertEqual(lines[4].value, "Off")
+    }
+
+    func testSummaryNamesTheCycleWithTransitChoice() {
+        let prefs = DirectionsPreferencesSnapshot.default.replacing(cycleWithTransit: .bringOnBoard)
+        XCTAssertEqual(WelcomeSummary.lines(prefs: prefs, transitKinds: [])[4].value, "Bring it on board")
     }
 
     func testSummaryLinesReflectChoices() {
