@@ -17,6 +17,9 @@ struct MapCanvas: View {
     let transitStore: TransitLayerStore
     /// Long-press pin shown while the quick-add sheet is open.
     let droppedPin: CLLocationCoordinate2D?
+    /// The search result whose card is open, so a result Apple draws no icon
+    /// for (an address, a new building) still has a pin, routes or not.
+    var searchPin: SearchPin? = nil
 
     let onTapPlace: (UUID) -> Void
     let onTapCluster: (ClusterLite) -> Void
@@ -79,6 +82,10 @@ struct MapCanvas: View {
                     }
                     if let endpoints = shown.directionsEndpoints {
                         DirectionsEndpointsContent(endpoints: endpoints)
+                    }
+                    if let searchPin {
+                        Marker(searchPin.name, systemImage: "mappin", coordinate: searchPin.coordinate)
+                            .tint(.orange)
                     }
                     if let droppedPin {
                         Annotation("Dropped Pin", coordinate: droppedPin, anchor: .bottom) {
