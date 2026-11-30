@@ -8,7 +8,9 @@ enum ActiveSheet: Identifiable {
     case placeDetail(Place)
     case poiDetail(MKMapItem)
     /// A tap on the map: the sheet opens at once and looks up the place there.
-    case poiLookup(CLLocationCoordinate2D)
+    /// `feature` is set when the tap was on one of Apple's labelled places,
+    /// which is then the place looked up (`MapFeatureTap`).
+    case poiLookup(CLLocationCoordinate2D, feature: MapFeature? = nil)
     /// New place form. `nil` coordinate starts the pin at the map centre;
     /// `name` and `layerId` prefill it (from the quick-add sheet).
     case newPlace(CLLocationCoordinate2D?, name: String? = nil, layerId: UUID? = nil)
@@ -29,7 +31,8 @@ enum ActiveSheet: Identifiable {
         switch self {
         case .placeDetail(let place): return "place-\(place.id)"
         case .poiDetail(let item): return "poi-\(item.name ?? "unknown")-\(item.placemark.coordinate.latitude)"
-        case .poiLookup(let c): return "poiLookup-\(c.latitude),\(c.longitude)"
+        case .poiLookup(let c, let feature):
+            return "poiLookup-\(feature?.title ?? "")-\(c.latitude),\(c.longitude)"
         case .newPlace: return "newPlace"
         case .quickAdd(let c): return "quickAdd-\(c.latitude),\(c.longitude)"
         case .transitArrivals(let stop): return "transit-\(stop.id)"
@@ -97,6 +100,11 @@ class MapViewModel {
 
     func lookUpPlace(at coordinate: CLLocationCoordinate2D) {
         activeSheet = .poiLookup(coordinate)
+    }
+
+    /// A tap on one of Apple's labelled places: that place, not the nearest.
+    func lookUpPlace(_ feature: MapFeature) {
+        activeSheet = .poiLookup(feature.coordinate, feature: feature)
     }
 
     func startNewPlace(at coordinate: CLLocationCoordinate2D?) {
