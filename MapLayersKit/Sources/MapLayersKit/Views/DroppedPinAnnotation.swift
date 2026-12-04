@@ -2,11 +2,13 @@ import SwiftUI
 
 /// The pin a long-press drops while the quick-add sheet is open. Falls in
 /// from above with a short spring; appears in place under Reduce Motion.
-struct DroppedPinAnnotation: View {
+public struct DroppedPinAnnotation: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var landed = false
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         VStack(spacing: 0) {
             Image(systemName: "mappin")
                 .font(.system(size: 15, weight: .bold))

@@ -1,34 +1,6 @@
 import Foundation
 import SwiftData
 
-enum LayerKind: String, CaseIterable, Identifiable {
-    case places = "places"
-    case waypointPath = "waypoints"
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .places: return "Places"
-        case .waypointPath: return "Trails"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .places: return "mappin.and.ellipse"
-        case .waypointPath: return "point.topleft.down.to.point.bottomright.curvepath"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .places: return "Pins for spots you want to remember"
-        case .waypointPath: return "Walks you draw on the map"
-        }
-    }
-}
-
 /// User's pinned transit routes (e.g. bus S8, S21, 39A) shown as quick-access
 /// chips in the layers panel. Lives alongside `Layer` because it follows the
 /// same favorite/sortOrder/persisted-via-SwiftData pattern.

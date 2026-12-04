@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Zoom level thresholds for annotation sizing
-enum AnnotationSize: Sendable, Equatable {
+public enum AnnotationSize: Sendable, Equatable {
     case dot       // Far zoom — small colored dot
     case compact   // Medium zoom — small icon, no label
     case full      // Close zoom — full pin with icon and pointer
 
-    init(latitudeDelta: Double) {
+    public init(latitudeDelta: Double) {
         if latitudeDelta > 0.08 {
             self = .dot
         } else if latitudeDelta > 0.02 {
@@ -25,17 +25,25 @@ enum AnnotationSize: Sendable, Equatable {
 /// ring, a dark outer stroke and a dark count badge; the pin keeps its tag
 /// colour. Black-and-white reads as "overlap" whatever the tag or transit
 /// colours around it (accent blue was indistinguishable from Bus blue).
-struct PlaceAnnotationView: View {
-    let color: Color
-    let symbol: String
-    let name: String
+public struct PlaceAnnotationView: View {
+    public let color: Color
+    public let symbol: String
+    public let name: String
     /// Selected tags the place has, when the ring should show; 0 otherwise.
-    let overlapCount: Int
-    let size: AnnotationSize
+    public let overlapCount: Int
+    public let size: AnnotationSize
+
+    public init(color: Color, symbol: String, name: String, overlapCount: Int, size: AnnotationSize) {
+        self.color = color
+        self.symbol = symbol
+        self.name = name
+        self.overlapCount = overlapCount
+        self.size = size
+    }
 
     private var isOverlap: Bool { overlapCount >= 2 }
 
-    var body: some View {
+    public var body: some View {
         switch size {
         case .dot: dotView
         case .compact: compactView

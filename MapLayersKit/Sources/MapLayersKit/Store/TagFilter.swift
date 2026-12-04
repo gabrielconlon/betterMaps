@@ -16,44 +16,44 @@ import Observation
 /// equivalent selection so the map shows the same places after the upgrade.
 @Observable
 @MainActor
-final class TagFilter {
-    nonisolated static let idsKey = "tagFilterIds"
-    nonisolated static let matchKey = "tagMatchMode"
+public final class TagFilter {
+    public nonisolated static let idsKey = "tagFilterIds"
+    public nonisolated static let matchKey = "tagMatchMode"
     /// Pre-tags Any/All mode: "Any Layer" or "All Layers".
-    nonisolated static let legacyModeKey = "layerFilterMode"
-    nonisolated static let legacyAllValue = "All Layers"
+    public nonisolated static let legacyModeKey = "layerFilterMode"
+    public nonisolated static let legacyAllValue = "All Layers"
     /// Set once the one-time migration has run.
-    nonisolated static let migratedKey = "tagFilterMigrated"
+    public nonisolated static let migratedKey = "tagFilterMigrated"
 
-    var selectedTagIds: Set<UUID> {
+    public var selectedTagIds: Set<UUID> {
         didSet { if selectedTagIds != oldValue { persistIds() } }
     }
 
-    var match: TagMatch {
+    public var match: TagMatch {
         didSet { if match != oldValue { defaults.set(match.rawValue, forKey: Self.matchKey) } }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.selectedTagIds = Self.readIds(from: defaults)
         self.match = defaults.string(forKey: Self.matchKey).flatMap(TagMatch.init(rawValue:)) ?? .any
     }
 
-    var hasSelection: Bool { !selectedTagIds.isEmpty }
+    public var hasSelection: Bool { !selectedTagIds.isEmpty }
 
-    func isSelected(_ id: UUID) -> Bool { selectedTagIds.contains(id) }
+    public func isSelected(_ id: UUID) -> Bool { selectedTagIds.contains(id) }
 
-    func toggle(_ id: UUID) {
+    public func toggle(_ id: UUID) {
         if selectedTagIds.contains(id) { selectedTagIds.remove(id) } else { selectedTagIds.insert(id) }
     }
 
-    func clear() { selectedTagIds = [] }
+    public func clear() { selectedTagIds = [] }
 
     /// Drops ids of tags that no longer exist. Skipped while no tags are
     /// known, so a store that has not loaded yet cannot wipe the selection.
-    func prune(existingTagIds: Set<UUID>) {
+    public func prune(existingTagIds: Set<UUID>) {
         guard !existingTagIds.isEmpty else { return }
         let kept = selectedTagIds.intersection(existingTagIds)
         if kept != selectedTagIds { selectedTagIds = kept }
@@ -70,7 +70,7 @@ final class TagFilter {
     ///
     /// Waits (does nothing) until at least one tag exists, so a store still
     /// syncing its first records is not migrated as "no tags".
-    func migrateIfNeeded(tags: [LayerLite]) {
+    public func migrateIfNeeded(tags: [LayerLite]) {
         guard !defaults.bool(forKey: Self.migratedKey) else { return }
         let placeTags = tags.filter { $0.kind == .places }
         guard !placeTags.isEmpty else { return }
@@ -92,7 +92,7 @@ final class TagFilter {
         }
     }
 
-    nonisolated static func readIds(from defaults: UserDefaults) -> Set<UUID> {
+    public nonisolated static func readIds(from defaults: UserDefaults) -> Set<UUID> {
         guard let json = defaults.string(forKey: idsKey),
               let data = json.data(using: .utf8),
               let raw = try? JSONDecoder().decode([String].self, from: data) else { return [] }

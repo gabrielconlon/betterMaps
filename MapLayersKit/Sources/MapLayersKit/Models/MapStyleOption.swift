@@ -2,17 +2,17 @@ import SwiftUI
 import MapKit
 
 /// The base map style. Persisted by raw value under `@AppStorage("mapStyle")`.
-enum MapStyleOption: String, CaseIterable, Identifiable, Sendable {
+public enum MapStyleOption: String, CaseIterable, Identifiable, Sendable {
     case standard = "Standard"
     case muted = "Muted"
     case satellite = "Satellite"
     case hybrid = "Hybrid"
 
-    static let storageKey = "mapStyle"
+    public static let storageKey = "mapStyle"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var icon: String {
+    public var icon: String {
         switch self {
         case .standard: return "map"
         case .muted: return "map.fill"
@@ -21,7 +21,7 @@ enum MapStyleOption: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var mapStyle: MapStyle {
+    public var mapStyle: MapStyle {
         switch self {
         case .standard:
             return .standard(elevation: .realistic, pointsOfInterest: .all, showsTraffic: false)

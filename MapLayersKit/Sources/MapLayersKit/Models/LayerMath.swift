@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 // MARK: - Lightweight value snapshots
 //
@@ -9,18 +8,18 @@ import SwiftData
 // lets the math run anywhere (background tasks, tests without a container)
 // and keeps `LayerMath` free of main-actor requirements.
 
-struct LayerLite: Sendable, Hashable, Identifiable {
-    let id: UUID
-    let name: String
-    let colorHex: String
-    let symbolName: String
-    let isVisible: Bool
-    let kind: LayerKind
-    let sortOrder: Int
+public struct LayerLite: Sendable, Hashable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let colorHex: String
+    public let symbolName: String
+    public let isVisible: Bool
+    public let kind: LayerKind
+    public let sortOrder: Int
     /// Pinned to the top of the layers panel.
-    let isFavorite: Bool
+    public let isFavorite: Bool
 
-    init(id: UUID, name: String, colorHex: String = "#FF3B30", symbolName: String = "mappin",
+    public init(id: UUID, name: String, colorHex: String = "#FF3B30", symbolName: String = "mappin",
          isVisible: Bool = true, kind: LayerKind = .places, sortOrder: Int = 0, isFavorite: Bool = false) {
         self.id = id
         self.name = name
@@ -33,20 +32,20 @@ struct LayerLite: Sendable, Hashable, Identifiable {
     }
 }
 
-struct PlaceLite: Sendable, Hashable, Identifiable {
-    let id: UUID
-    let name: String
-    let latitude: Double
-    let longitude: Double
+public struct PlaceLite: Sendable, Hashable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let latitude: Double
+    public let longitude: Double
     /// Ids of every layer (tag or trail group) this place belongs to.
-    let layerIds: [UUID]
+    public let layerIds: [UUID]
     /// Mirrors `Place.isWaypointEndpoint`.
-    let isEndpoint: Bool
-    let pathId: UUID?
-    let sortIndex: Int
-    let createdAt: Date
+    public let isEndpoint: Bool
+    public let pathId: UUID?
+    public let sortIndex: Int
+    public let createdAt: Date
 
-    init(id: UUID, name: String, latitude: Double = 0, longitude: Double = 0, layerIds: [UUID] = [],
+    public init(id: UUID, name: String, latitude: Double = 0, longitude: Double = 0, layerIds: [UUID] = [],
          isEndpoint: Bool = false, pathId: UUID? = nil, sortIndex: Int = 0, createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -61,16 +60,16 @@ struct PlaceLite: Sendable, Hashable, Identifiable {
 }
 
 /// How a tag selection matches places.
-enum TagMatch: String, CaseIterable, Identifiable, Sendable {
+public enum TagMatch: String, CaseIterable, Identifiable, Sendable {
     /// A place shows when it has at least one selected tag.
     case any
     /// A place shows only when it has every selected tag.
     case all
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     /// User-facing label ("Any" / "All"); the stored value is `rawValue`.
-    var title: String {
+    public var title: String {
         switch self {
         case .any: return "Any"
         case .all: return "All"
@@ -80,38 +79,45 @@ enum TagMatch: String, CaseIterable, Identifiable, Sendable {
 
 /// Everything that decides which saved places and trails are drawn: the tag
 /// selection and the two always-available layer switches.
-struct PlaceFilter: Sendable, Equatable {
+public struct PlaceFilter: Sendable, Equatable {
     /// Selected tag ids (place-kind layers): the tags that are on. Empty
     /// shows no tagged place, only untagged ones.
-    var tagIds: Set<UUID> = []
-    var match: TagMatch = .any
+    public var tagIds: Set<UUID> = []
+    public var match: TagMatch = .any
     /// The Places layer. Off hides every place pin, trail endpoints included.
-    var showPlaces = true
+    public var showPlaces = true
     /// The Trails layer. Off hides every trail and its endpoints.
-    var showTrails = true
+    public var showTrails = true
+
+    public init(tagIds: Set<UUID> = [], match: TagMatch = .any, showPlaces: Bool = true, showTrails: Bool = true) {
+        self.tagIds = tagIds
+        self.match = match
+        self.showPlaces = showPlaces
+        self.showTrails = showTrails
+    }
 
     /// No tags on: the default, and what a fresh install starts with.
-    static let noTags = PlaceFilter()
+    public static let noTags = PlaceFilter()
 }
 
 /// A place that passed the filter, annotated with how many selected tags it
 /// has and which layer styles its pin.
-struct MatchedPlace: Sendable, Identifiable, Equatable {
-    let place: PlaceLite
+public struct MatchedPlace: Sendable, Identifiable, Equatable {
+    public let place: PlaceLite
     /// Number of *selected* tags the place has. 0 with no selection and for
     /// a trail-only endpoint.
-    let matchCount: Int
+    public let matchCount: Int
     /// The tag that colours the pin: the lowest-`sortOrder` selected tag the
     /// place has, or with no selection its lowest-`sortOrder` tag. A
     /// trail-only endpoint is styled by its trail group.
-    let pinLayerId: UUID?
+    public let pinLayerId: UUID?
     /// Draw the overlap ring: Match Any with two or more selected tags. In
     /// Match All every shown place has every selected tag, so a ring would
     /// be noise.
-    let showsOverlap: Bool
-    var id: UUID { place.id }
+    public let showsOverlap: Bool
+    public var id: UUID { place.id }
 
-    init(place: PlaceLite, matchCount: Int, pinLayerId: UUID?, showsOverlap: Bool = false) {
+    public init(place: PlaceLite, matchCount: Int, pinLayerId: UUID?, showsOverlap: Bool = false) {
         self.place = place
         self.matchCount = matchCount
         self.pinLayerId = pinLayerId
@@ -126,32 +132,32 @@ struct MatchedPlace: Sendable, Identifiable, Equatable {
 /// Layers of kind `.places` are **tags** (many-to-many with places); layers
 /// of kind `.waypointPath` are **trail groups**. A tag's `isVisible` no
 /// longer filters anything: the selection in `PlaceFilter` does.
-enum LayerMath {
+public enum LayerMath {
 
     /// Ids of every tag (layer of kind `.places`).
-    static func tagIds(_ layers: [LayerLite]) -> Set<UUID> {
+    public static func tagIds(_ layers: [LayerLite]) -> Set<UUID> {
         Set(layers.filter { $0.kind == .places }.map(\.id))
     }
 
     /// Ids of every trail group (layer of kind `.waypointPath`).
-    static func trailGroupIds(_ layers: [LayerLite]) -> Set<UUID> {
+    public static func trailGroupIds(_ layers: [LayerLite]) -> Set<UUID> {
         Set(layers.filter { $0.kind == .waypointPath }.map(\.id))
     }
 
     /// Ids of trail groups that are drawn: the group is visible and the
     /// Trails layer is on.
-    static func visibleTrailLayerIds(_ layers: [LayerLite], showTrails: Bool = true) -> Set<UUID> {
+    public static func visibleTrailLayerIds(_ layers: [LayerLite], showTrails: Bool = true) -> Set<UUID> {
         guard showTrails else { return [] }
         return Set(layers.filter { $0.kind == .waypointPath && $0.isVisible }.map(\.id))
     }
 
     /// The selection with ids of deleted (or non-tag) layers removed.
-    static func effectiveSelection(_ filter: PlaceFilter, layers: [LayerLite]) -> Set<UUID> {
+    public static func effectiveSelection(_ filter: PlaceFilter, layers: [LayerLite]) -> Set<UUID> {
         filter.tagIds.isEmpty ? [] : filter.tagIds.intersection(tagIds(layers))
     }
 
     /// How many of `ids` the place belongs to.
-    static func matchCount(_ place: PlaceLite, visible ids: Set<UUID>) -> Int {
+    public static func matchCount(_ place: PlaceLite, visible ids: Set<UUID>) -> Int {
         place.layerIds.reduce(0) { ids.contains($1) ? $0 + 1 : $0 }
     }
 
@@ -170,7 +176,7 @@ enum LayerMath {
     ///   selection. Intermediate waypoints feed the polyline, not the pins.
     ///
     /// Input order is preserved.
-    static func filter(_ places: [PlaceLite], layers: [LayerLite], filter: PlaceFilter) -> [MatchedPlace] {
+    public static func filter(_ places: [PlaceLite], layers: [LayerLite], filter: PlaceFilter) -> [MatchedPlace] {
         guard filter.showPlaces else { return [] }
         let tags = tagIds(layers)
         let trailGroups = trailGroupIds(layers)
@@ -204,7 +210,7 @@ enum LayerMath {
 
     /// Number of saved places the tag selection matches, ignoring the
     /// Places switch and trail endpoints (for "N places match").
-    static func matchingPlaceCount(_ places: [PlaceLite], layers: [LayerLite], filter: PlaceFilter) -> Int {
+    public static func matchingPlaceCount(_ places: [PlaceLite], layers: [LayerLite], filter: PlaceFilter) -> Int {
         let tags = tagIds(layers)
         let trailGroups = trailGroupIds(layers)
         let selected = effectiveSelection(filter, layers: layers)
@@ -215,7 +221,7 @@ enum LayerMath {
     }
 
     /// The lowest-`sortOrder` tag (selected first) the place has.
-    static func pinTag(for place: PlaceLite, layers: [LayerLite], filter: PlaceFilter) -> UUID? {
+    public static func pinTag(for place: PlaceLite, layers: [LayerLite], filter: PlaceFilter) -> UUID? {
         let sortOrderById: [UUID: Int] = Dictionary(layers.map { ($0.id, $0.sortOrder) },
                                                     uniquingKeysWith: { first, _ in first })
         let selected = effectiveSelection(filter, layers: layers)
@@ -244,36 +250,5 @@ enum LayerMath {
         return place.layerIds
             .filter { ids.contains($0) }
             .min { (sortOrderById[$0] ?? .max, $0.uuidString) < (sortOrderById[$1] ?? .max, $1.uuidString) }
-    }
-}
-
-// MARK: - Snapshots from SwiftData models
-
-extension LayerLite {
-    @MainActor
-    init(_ layer: Layer) {
-        self.init(id: layer.id,
-                  name: layer.name,
-                  colorHex: layer.colorHex,
-                  symbolName: layer.symbolName,
-                  isVisible: layer.isVisible,
-                  kind: layer.kind,
-                  sortOrder: layer.sortOrder,
-                  isFavorite: layer.isFavorite)
-    }
-}
-
-extension PlaceLite {
-    @MainActor
-    init(_ place: Place) {
-        self.init(id: place.id,
-                  name: place.name,
-                  latitude: place.latitude,
-                  longitude: place.longitude,
-                  layerIds: (place.layers ?? []).map(\.id),
-                  isEndpoint: place.isWaypointEndpoint,
-                  pathId: place.pathId,
-                  sortIndex: place.sortIndex,
-                  createdAt: place.createdAt)
     }
 }

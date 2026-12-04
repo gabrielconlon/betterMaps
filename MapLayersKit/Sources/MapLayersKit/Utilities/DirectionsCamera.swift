@@ -7,24 +7,31 @@ import MapKit
 /// the map the sheet and the top controls leave uncovered. Starting
 /// directions used to leave the camera wherever it was, so the start or
 /// the destination was often off screen (Gabe, 2026-10-31).
-enum DirectionsCamera {
+public enum DirectionsCamera {
     /// Space kept clear around the content, in screen points.
-    struct Insets: Equatable {
-        var top: CGFloat
-        var leading: CGFloat
-        var bottom: CGFloat
-        var trailing: CGFloat
+    public struct Insets: Equatable, Sendable {
+        public var top: CGFloat
+        public var leading: CGFloat
+        public var bottom: CGFloat
+        public var trailing: CGFloat
+
+        public init(top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) {
+            self.top = top
+            self.leading = leading
+            self.bottom = bottom
+            self.trailing = trailing
+        }
     }
 
     /// Smallest span shown, in metres, so a journey to the next street over
     /// does not zoom to the doorstep.
-    static let minimumSpanMeters: Double = 600
+    public static let minimumSpanMeters: Double = 600
 
     /// The rect to hand `MapCameraPosition.rect`, or nil when there is
     /// nothing to fit or no room left to fit it in. The rect has the map's
     /// aspect ratio, so MapKit shows it exactly and the content's centre
     /// lands in the middle of the uncovered area rather than the screen's.
-    static func rect(fitting coordinates: [CLLocationCoordinate2D],
+    public static func rect(fitting coordinates: [CLLocationCoordinate2D],
                      mapSize: CGSize,
                      insets: Insets) -> MKMapRect? {
         let valid = coordinates.filter(CLLocationCoordinate2DIsValid)

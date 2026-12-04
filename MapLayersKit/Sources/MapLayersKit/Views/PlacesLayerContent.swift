@@ -2,15 +2,26 @@ import SwiftUI
 import MapKit
 
 /// Saved places and far-zoom clusters. Value inputs only.
-struct PlacesLayerContent: MapContent {
-    let places: [MatchedPlace]
-    let clusters: [ClusterLite]
-    let layersById: [UUID: LayerLite]
-    let size: AnnotationSize
-    let onTapPlace: (UUID) -> Void
-    let onTapCluster: (ClusterLite) -> Void
+public struct PlacesLayerContent: MapContent {
+    public let places: [MatchedPlace]
+    public let clusters: [ClusterLite]
+    public let layersById: [UUID: LayerLite]
+    public let size: AnnotationSize
+    public let onTapPlace: (UUID) -> Void
+    public let onTapCluster: (ClusterLite) -> Void
 
-    var body: some MapContent {
+    public init(places: [MatchedPlace], clusters: [ClusterLite], layersById: [UUID: LayerLite],
+                size: AnnotationSize, onTapPlace: @escaping (UUID) -> Void,
+                onTapCluster: @escaping (ClusterLite) -> Void) {
+        self.places = places
+        self.clusters = clusters
+        self.layersById = layersById
+        self.size = size
+        self.onTapPlace = onTapPlace
+        self.onTapCluster = onTapCluster
+    }
+
+    public var body: some MapContent {
         ForEach(places) { matched in
             let layer = matched.pinLayerId.flatMap { layersById[$0] }
             let color = layer.flatMap { Color(hex: $0.colorHex) } ?? .red

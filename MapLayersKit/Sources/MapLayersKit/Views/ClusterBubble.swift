@@ -2,9 +2,14 @@ import SwiftUI
 
 /// Far-zoom cluster marker: a filled circle with the member count. Tapping
 /// asks the screen to zoom the camera into the cluster's cell.
-struct ClusterBubble: View {
-    let cluster: ClusterLite
-    let onTap: (ClusterLite) -> Void
+public struct ClusterBubble: View {
+    public let cluster: ClusterLite
+    public let onTap: (ClusterLite) -> Void
+
+    public init(cluster: ClusterLite, onTap: @escaping (ClusterLite) -> Void) {
+        self.cluster = cluster
+        self.onTap = onTap
+    }
 
     private var color: Color { Color(hex: cluster.colorHex) ?? .red }
 
@@ -17,7 +22,7 @@ struct ClusterBubble: View {
         }
     }
 
-    var body: some View {
+    public var body: some View {
         Text(cluster.count, format: .number)
             .font(.system(size: 12, weight: .bold))
             .foregroundStyle(.white)
