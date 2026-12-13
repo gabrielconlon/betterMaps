@@ -169,9 +169,13 @@ struct BottomSheet<Header: View, Content: View>: View {
         .overlay(alignment: .topTrailing) {
             if let topTrailingAccessory {
                 let fade = Self.accessoryOpacity(height: height, layout: layout)
+                // A zero-height frame on the sheet's top edge, its content
+                // hanging upward from it: the accessory's bottom sits
+                // `accessoryGap` above the edge whatever its own height.
                 topTrailingAccessory
-                    .alignmentGuide(.top) { $0[.bottom] + Self.accessoryGap }
+                    .padding(.bottom, Self.accessoryGap)
                     .padding(.trailing, 12)
+                    .frame(height: 0, alignment: .bottom)
                     .opacity(fade)
                     .allowsHitTesting(fade > 0.5)
                     .accessibilityHidden(fade < 0.5)
