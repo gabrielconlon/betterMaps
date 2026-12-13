@@ -9,6 +9,8 @@ struct RouteCardPager: View {
     let itineraries: [Itinerary]
     /// The option drawn on the map; the pager scrolls to it.
     let selectedId: Itinerary.ID?
+    /// A re-plan is running: the cards dim and a spinner shows by the dots.
+    var isUpdating = false
     /// A swipe brought this card into view.
     let onFocus: (Itinerary) -> Void
     /// A card was tapped.
@@ -30,7 +32,7 @@ struct RouteCardPager: View {
                 HStack(alignment: .top, spacing: Self.spacing) {
                     ForEach(Array(itineraries.enumerated()), id: \.element.id) { index, itinerary in
                         ItineraryCard(itinerary: itinerary, index: index,
-                                      isSelected: false) {
+                                      isSelected: false, compact: true) {
                             onOpen(itinerary)
                         }
                         .containerRelativeFrame(.horizontal) { length, _ in
@@ -49,10 +51,19 @@ struct RouteCardPager: View {
             // The cards' rounded edges and the next card's peek run into the
             // sheet's side margins instead of being cut at them.
             .scrollClipDisabled()
+            .opacity(isUpdating ? 0.55 : 1)
 
-            if itineraries.count > 1 {
-                PageDots(count: itineraries.count, current: currentIndex)
+            HStack(spacing: 8) {
+                if itineraries.count > 1 {
+                    PageDots(count: itineraries.count, current: currentIndex)
+                }
+                if isUpdating {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .accessibilityLabel("Updating")
+                }
             }
+            .frame(maxWidth: .infinity, minHeight: 10)
         }
         .onAppear {
             if let selectedId, itineraries.contains(where: { $0.id == selectedId }) { pageId = selectedId }
@@ -82,7 +93,6 @@ private struct PageDots: View {
                     .frame(width: 7, height: 7)
             }
         }
-        .frame(maxWidth: .infinity)
         .animation(.easeInOut(duration: 0.2), value: current)
         .accessibilityHidden(true)
     }

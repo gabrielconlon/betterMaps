@@ -126,6 +126,23 @@ struct DirectionsSheet: View {
 
     @ViewBuilder
     private var planningView: some View {
+        // Below full height the cards come straight under the mode bar, so
+        // they fit at half height; when and how follow them. At full height
+        // there is room for both, and the list reads best under its settings.
+        if isExpanded {
+            whenAndHow
+            results
+            rainLine
+        } else {
+            results
+            rainLine
+            whenAndHow
+        }
+    }
+
+    /// Leave now / at a time, and the folded travel options.
+    @ViewBuilder
+    private var whenAndHow: some View {
         DirectionsTimeControls(departNow: model.departNow, time: model.time, arriveBy: model.arriveBy,
                                onSetDepartNow: model.setDepartNow(_:),
                                onSetTime: model.setTime(_:),
@@ -150,9 +167,6 @@ struct DirectionsSheet: View {
         }
         .tint(.primary)
         .accessibilityIdentifier("directions.options")
-
-        results
-        rainLine
     }
 
     /// One quiet line under the results, never a banner: what the forecast
@@ -216,11 +230,15 @@ struct DirectionsSheet: View {
             if model.itineraries.isEmpty {
                 SkeletonRows(count: 2)
                     .accessibilityLabel("Finding journeys")
-            } else {
+            } else if isExpanded {
                 VStack(alignment: .leading, spacing: 8) {
                     StatusView(status: .loading("Updating…"))
                     journeys.opacity(0.55)
                 }
+            } else {
+                // No line of its own above the cards: at half height it
+                // pushed them out of view. The pager shows a spinner by its dots.
+                journeys
             }
 
         case .results:
@@ -280,6 +298,7 @@ struct DirectionsSheet: View {
                 itineraryList
             } else {
                 RouteCardPager(itineraries: model.itineraries, selectedId: model.selectedId,
+                               isUpdating: model.phase == .loading,
                                onFocus: { model.select($0) },
                                onOpen: openSteps)
             }

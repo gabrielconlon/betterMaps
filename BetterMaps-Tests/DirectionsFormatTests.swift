@@ -57,6 +57,8 @@ final class DirectionsFormatTests: XCTestCase {
         let onFoot = Itinerary(id: "w", legs: [walk], start: start, end: end,
                                durationSeconds: 240, transfers: 0, walkSeconds: 240, bikeSeconds: 0)
         XCTAssertEqual(DirectionsFormat.departureLine(onFoot), "Leave at \(DirectionsFormat.clock(start))")
+        XCTAssertEqual(DirectionsFormat.leavesLine(transit), "Leaves \(DirectionsFormat.clock(bus.start))")
+        XCTAssertEqual(DirectionsFormat.leavesLine(onFoot), "Leaves \(DirectionsFormat.clock(start))")
     }
 
     func testDistance() {
