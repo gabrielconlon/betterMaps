@@ -31,8 +31,10 @@ struct ItineraryCard: View {
                                 .font(.subheadline)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
+                                // One line at the usual sizes; at larger text it
+                                // wraps rather than cutting off the arrival.
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         } else {
                             Text(DirectionsFormat.departureLine(itinerary))
                                 .font(.subheadline)
