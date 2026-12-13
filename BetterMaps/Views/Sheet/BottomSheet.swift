@@ -84,6 +84,10 @@ struct BottomSheet<Header: View, Content: View>: View {
     /// Settled sheet height above the bottom safe area; fires when the detent
     /// or container changes, never per drag frame.
     var onSettledHeightChange: (CGFloat) -> Void = { _ in }
+    /// Sits just above the sheet's top edge at the trailing side (the
+    /// locate button) and moves with the sheet, drag included. It fades out
+    /// on the way from half to full height, where it would be off the map.
+    var topTrailingAccessory: AnyView? = nil
     @ViewBuilder var header: () -> Header
     @ViewBuilder var content: () -> Content
 
@@ -92,6 +96,17 @@ struct BottomSheet<Header: View, Content: View>: View {
     @State private var dragAxis: Axis?
 
     private static var cornerRadius: CGFloat { 14 }
+    /// Between the accessory and the sheet's top edge.
+    private static var accessoryGap: CGFloat { 8 }
+    /// How far above half height the accessory is fully gone.
+    private static var accessoryFadeDistance: CGFloat { 80 }
+
+    /// 1 up to half height, fading to 0 over `accessoryFadeDistance` above it.
+    static func accessoryOpacity(height: CGFloat, layout: SheetLayout) -> Double {
+        let over = height - layout.medium
+        guard over > 0 else { return 1 }
+        return Double(max(0, 1 - over / accessoryFadeDistance))
+    }
 
     private var animation: Animation? {
         reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86)
@@ -151,6 +166,17 @@ struct BottomSheet<Header: View, Content: View>: View {
                 .shadow(color: .black.opacity(0.15), radius: 10, y: -2)
         }
         .overlay(alignment: .top) { grabberHitArea(layout: layout) }
+        .overlay(alignment: .topTrailing) {
+            if let topTrailingAccessory {
+                let fade = Self.accessoryOpacity(height: height, layout: layout)
+                topTrailingAccessory
+                    .alignmentGuide(.top) { $0[.bottom] + Self.accessoryGap }
+                    .padding(.trailing, 12)
+                    .opacity(fade)
+                    .allowsHitTesting(fade > 0.5)
+                    .accessibilityHidden(fade < 0.5)
+            }
+        }
         .animation(animation, value: detent)
     }
 

@@ -8,6 +8,9 @@ import SwiftUI
 struct DirectionsTripControls: View {
     let prefs: DirectionsPreferencesSnapshot
     let onChange: (DirectionsPreferencesSnapshot) -> Void
+    /// False in the directions sheet, where the mode picker's Cycle segment
+    /// is the same switch; Settings and the welcome page keep it.
+    var showsCycleToggle = true
 
     /// Where the thumb is while dragging. The label follows it live; the
     /// preference (and the re-plan behind it) is written once, on release.
@@ -16,9 +19,11 @@ struct DirectionsTripControls: View {
     private static var modes: [TransitMode] { DirectionsControlsOrder.modes }
     private static let steps = DirectionsPreferencesSnapshot.walkToleranceSteps
 
-    init(prefs: DirectionsPreferencesSnapshot, onChange: @escaping (DirectionsPreferencesSnapshot) -> Void) {
+    init(prefs: DirectionsPreferencesSnapshot, onChange: @escaping (DirectionsPreferencesSnapshot) -> Void,
+         showsCycleToggle: Bool = true) {
         self.prefs = prefs
         self.onChange = onChange
+        self.showsCycleToggle = showsCycleToggle
         _walkIndex = State(initialValue: Self.index(of: prefs.walkToleranceMinutes))
     }
 
@@ -91,15 +96,22 @@ struct DirectionsTripControls: View {
             }
             .padding(.vertical, 4)
 
-            Toggle(isOn: Binding(
-                get: { prefs.allowBikeDirect },
-                set: { onChange(prefs.replacing(allowBikeDirect: $0)) }
-            )) {
-                Label("Offer cycling the whole way", systemImage: "bicycle")
-                    .font(.subheadline)
+            if showsCycleToggle {
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(isOn: Binding(
+                        get: { prefs.allowBikeDirect },
+                        set: { onChange(prefs.replacing(allowBikeDirect: $0)) }
+                    )) {
+                        Label("Offer cycling", systemImage: "bicycle")
+                            .font(.subheadline)
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("directions.bikeDirect")
+                    Text("Cycle the whole way, or to the first stop when transit is on too.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("directions.bikeDirect")
 
             if prefs.allowBikeDirect {
                 VStack(alignment: .leading, spacing: 6) {

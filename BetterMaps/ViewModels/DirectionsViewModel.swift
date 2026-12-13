@@ -59,6 +59,14 @@ final class DirectionsViewModel {
     private(set) var phase: Phase = .idle
     /// Chip text for the drawn option; nil when nothing is drawn.
     var drawnLabel: String?
+    /// True while the drawn option's steps (its timeline) fill the sheet.
+    /// Swiping the route cards draws an option without opening its steps;
+    /// tapping a card opens them.
+    private(set) var showsSteps = false
+    /// The mode picker's Walk segment: offer walking the whole way. Kept on
+    /// this device (`walkDirectKey`) rather than in the synced preferences,
+    /// so the picker needed no new CloudKit field.
+    private(set) var walkDirect: Bool = UserDefaults.standard.object(forKey: DirectionsViewModel.walkDirectKey) as? Bool ?? true
     /// Arriving by a time: for each network the user has on that has
     /// nothing in the list because none of its services gets there in time,
     /// the one that arrives soonest after the target. The sheet warns about
@@ -86,6 +94,7 @@ final class DirectionsViewModel {
     nonisolated static let maxPreviews = 5
     /// Fallback forecast window when the plan found nothing to time it by.
     nonisolated static let fallbackWindow: TimeInterval = 90 * 60
+    nonisolated static let walkDirectKey = "directions.walkDirect"
 
     @ObservationIgnored private let provider: any JourneyProvider
     @ObservationIgnored private let weather: WeatherHintService
@@ -97,6 +106,10 @@ final class DirectionsViewModel {
     /// A cycling-only refresh (the style changed); never outlives a re-plan.
     @ObservationIgnored private var cyclingTask: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
+    /// The networks the Transit segment switched off, to bring back when it
+    /// is switched on again. Not kept across launches: Transit then brings
+    /// every network back.
+    @ObservationIgnored private var parkedNetworks: Set<TransitMode> = []
 
     init(provider: any JourneyProvider, store: TransitLayerStore = .shared,
          weather: WeatherHintService = WeatherHintService(),
@@ -251,6 +264,24 @@ final class DirectionsViewModel {
         var modes = prefs.enabledModes
         if modes.contains(mode) { modes.remove(mode) } else { modes.insert(mode) }
         write(prefs.replacing(enabledModes: modes))
+    }
+
+    /// The mode picker's segments that are on.
+    var segments: Set<TravelSegment> {
+        TravelSegment.selected(prefs: prefs, walkDirect: walkDirect)
+    }
+
+    /// A tap on a mode picker segment. The last segment on stays on.
+    func toggle(_ segment: TravelSegment) {
+        guard let toggled = TravelSegment.toggling(segment, prefs: prefs, walkDirect: walkDirect,
+                                                   parkedNetworks: parkedNetworks) else { return }
+        parkedNetworks = toggled.parkedNetworks
+        if toggled.walkDirect != walkDirect {
+            walkDirect = toggled.walkDirect
+            UserDefaults.standard.set(walkDirect, forKey: Self.walkDirectKey)
+            scheduleQuery()
+        }
+        write(toggled.prefs)
     }
 
     func setBikeDirect(_ on: Bool) {
@@ -741,7 +772,8 @@ final class DirectionsViewModel {
     private func publish(_ outcome: Result<PlanOutcome, Error>) {
         switch outcome {
         case .success(let planned):
-            ranked = RankingRules.rank(planned.itineraries, context: rankingContext)
+            ranked = RankingRules.rank(Self.offered(planned.itineraries, walkDirect: walkDirect),
+                                       context: rankingContext)
             if itineraries.isEmpty {
                 // With a network on, a no-limit probe already ran for it, so
                 // lifting the walk limit cannot find anything more.
@@ -771,11 +803,30 @@ final class DirectionsViewModel {
         }
     }
 
+    /// The options the mode picker lets through: with Walk off, walking the
+    /// whole way is not offered (the engine is always asked for it, since
+    /// it is how a transit search says the trip is short).
+    nonisolated static func offered(_ itineraries: [Itinerary], walkDirect: Bool) -> [Itinerary] {
+        walkDirect ? itineraries : itineraries.filter { !RankingRules.isWalkOnly($0) }
+    }
+
     // MARK: - Selection
 
+    /// Draws the option on the map; the sheet stays on the cards.
     func select(_ itinerary: Itinerary) {
         selectedId = itinerary.id
         draw(itinerary)
+    }
+
+    /// Draws the option and opens its steps.
+    func openSteps(_ itinerary: Itinerary) {
+        select(itinerary)
+        showsSteps = true
+    }
+
+    /// Back from the steps to the cards; the option stays drawn.
+    func closeSteps() {
+        showsSteps = false
     }
 
     private func draw(_ itinerary: Itinerary) {
@@ -807,6 +858,7 @@ final class DirectionsViewModel {
 
     private func dropSelection() {
         selectedId = nil
+        showsSteps = false
         drawnLabel = nil
         store.clearDrawnItinerary()
     }

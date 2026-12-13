@@ -49,6 +49,21 @@ enum DirectionsFormat {
         "\(clock(start)) – \(clock(end))"
     }
 
+    /// The card's departure line, as the route cards lead with it: the
+    /// first ride and when it leaves ("Bus 39A at 10:12"), or when to set
+    /// off for a journey with no ride ("Leave at 10:05").
+    static func departureLine(_ itinerary: Itinerary) -> String {
+        if let ride = itinerary.transitLegs.first {
+            return "\(legName(ride)) at \(clock(ride.start))"
+        }
+        return "Leave at \(clock(itinerary.start))"
+    }
+
+    /// "Arrive 10:53".
+    static func arrivalLine(_ itinerary: Itinerary) -> String {
+        "Arrive \(clock(itinerary.end))"
+    }
+
     /// "10:05" in the user's clock style.
     static func clock(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)

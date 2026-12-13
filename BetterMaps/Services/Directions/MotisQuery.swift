@@ -32,9 +32,21 @@ enum MotisQuery {
         if prefs.allowBikeDirect {
             items.append(URLQueryItem(name: "maxDirectTime", value: String(maxDirectBikeSeconds)))
         }
+        if let preTransit = preTransitModes(for: request) {
+            items.append(URLQueryItem(name: "preTransitModes", value: preTransit))
+        }
         var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         components.queryItems = items
         return components.url!
+    }
+
+    /// Cycle and Transit both on in the mode picker: the first stop may be
+    /// reached by bike as well as on foot (the bike is left at the stop, so
+    /// the last mile stays a walk). Nil, the engine's default of walking,
+    /// otherwise. Within the same pre-transit limit as the walk.
+    static func preTransitModes(for request: JourneyRequest) -> String? {
+        guard request.preferences.allowBikeDirect, !request.effectiveTransitModes.isEmpty else { return nil }
+        return "WALK,BIKE"
     }
 
     /// MOTIS mode list for the enabled networks, in the stable order

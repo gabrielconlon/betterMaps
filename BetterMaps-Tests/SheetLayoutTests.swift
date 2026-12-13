@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import CustomMapApp
 
 final class SheetLayoutTests: XCTestCase {
@@ -42,5 +43,21 @@ final class SheetLayoutTests: XCTestCase {
         let tiny = SheetLayout(availableHeight: 200, bottomInset: 0)
         XCTAssertLessThanOrEqual(tiny.collapsed, tiny.medium)
         XCTAssertLessThanOrEqual(tiny.medium, tiny.expanded)
+    }
+
+    // MARK: - Locate button on the sheet's edge
+
+    private func accessoryOpacity(_ height: CGFloat) -> Double {
+        BottomSheet<EmptyView, EmptyView>.accessoryOpacity(height: height, layout: layout)
+    }
+
+    func testLocateButtonShowsUpToHalfHeight() {
+        XCTAssertEqual(accessoryOpacity(layout.collapsed), 1)
+        XCTAssertEqual(accessoryOpacity(layout.medium), 1)
+    }
+
+    func testLocateButtonFadesOutTowardsFullHeight() {
+        XCTAssertEqual(accessoryOpacity(layout.medium + 40), 0.5, accuracy: 0.01)
+        XCTAssertEqual(accessoryOpacity(layout.expanded), 0)
     }
 }

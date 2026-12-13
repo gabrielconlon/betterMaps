@@ -2,9 +2,12 @@ import SwiftUI
 import MapKit
 
 /// Floating map chrome: the round Layers button top-left (with the
-/// trail-draft resume chip under it) and the locate button and compass
-/// top-right. Both sit at the top so they never meet the bottom sheet; they
-/// fade out while the sheet is expanded and covers them. No text floats over
+/// trail-draft resume chip under it) and the compass top-right. On iPhone and
+/// iPad the locate button rides on the bottom sheet's top edge instead
+/// (`MapLocateButton`, placed by `MapScreen`), so it slides up and down with
+/// the sheet as in Apple Maps (Gabe, 2026-12-13); the Mac, which has no
+/// sliding sheet, keeps it here under the Layers row. The chrome fades out
+/// while the sheet is expanded and covers it. No text floats over
 /// the map: everything here is a control. The route / directions chip is not
 /// here: it sits just above the search sheet (`MapScreen.bottomRouteChip`).
 struct MapChrome: View {
@@ -18,6 +21,8 @@ struct MapChrome: View {
     /// map. Otherwise a plain button asks for access first.
     var canLocateUser: Bool = true
     var onRequestLocation: () -> Void = {}
+    /// False where the locate button rides on the sheet instead.
+    var showsLocateButton: Bool = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -42,17 +47,33 @@ struct MapChrome: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
-            locateButton
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+            if showsLocateButton {
+                MapLocateButton(mapScope: mapScope, canLocateUser: canLocateUser,
+                                onRequestLocation: onRequestLocation)
+            }
 
             MapCompass(scope: mapScope)
                 .mapControlVisibility(.automatic)
         }
     }
+}
+
+/// The locate button on its rounded material tile. With location access it
+/// is the system button (centre, then follow with heading); before access a
+/// plain button asks for it on this first tap, not at launch.
+struct MapLocateButton: View {
+    let mapScope: Namespace.ID
+    var canLocateUser: Bool = true
+    var onRequestLocation: () -> Void = {}
+
+    var body: some View {
+        button
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+    }
 
     @ViewBuilder
-    private var locateButton: some View {
+    private var button: some View {
         if canLocateUser {
             MapUserLocationButton(scope: mapScope)
                 .frame(width: 44, height: 44)

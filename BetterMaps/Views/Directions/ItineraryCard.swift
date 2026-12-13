@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// One option in the results list: the duration first (what people compare
-/// on), then the walk/changes summary, the time range and the leg chips.
+/// One route option: the duration first (what people compare on), when the
+/// first ride leaves and when it arrives, the walk/changes summary, then the
+/// leg chips. Shared by the swipeable cards and the full-height list; a tap
+/// opens the option's steps, which the trailing Steps mark says.
 struct ItineraryCard: View {
     let itinerary: Itinerary
     /// Position in the list, for the accessibility identifier.
@@ -14,15 +16,23 @@ struct ItineraryCard: View {
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(DirectionsFormat.minutes(itinerary.durationSeconds))
-                        .font(.title2.weight(.bold))
-                        .monospacedDigit()
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(DirectionsFormat.minutes(itinerary.durationSeconds))
+                            .font(.title2.weight(.bold))
+                            .monospacedDigit()
+                        Text(DirectionsFormat.departureLine(itinerary))
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text(DirectionsFormat.arrivalLine(itinerary))
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer(minLength: 8)
-                    Text(DirectionsFormat.timeRange(itinerary.start, itinerary.end))
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                    StepsMark()
                 }
                 HStack(spacing: 6) {
                     Text(DirectionsFormat.summary(walkSeconds: itinerary.walkSeconds,
@@ -40,7 +50,10 @@ struct ItineraryCard: View {
                 ModeChipStrip(legs: itinerary.legs)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Fills the height it is given, so cards side by side in the
+            // pager are all as tall as the tallest; in the list it is
+            // offered no height and keeps its own.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
@@ -51,7 +64,7 @@ struct ItineraryCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("\(identifierPrefix).\(index)")
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityHint("Shows this journey on the map")
+        .accessibilityHint("Shows this journey's steps")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -82,6 +95,24 @@ struct ReasonChip: View {
             .background(isRail ? Color.accentColor.opacity(0.12) : Color(.tertiarySystemFill), in: Capsule())
             .foregroundStyle(isRail ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
             .accessibilityIdentifier("directions.reason.\(reason)")
+    }
+}
+
+/// The card's "Steps" mark: says what a tap does. Part of the card's
+/// button, not a button of its own.
+private struct StepsMark: View {
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "chevron.forward.2")
+                .font(.body.weight(.semibold))
+            Text("Steps")
+                .font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(.tint)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityHidden(true)
     }
 }
 
