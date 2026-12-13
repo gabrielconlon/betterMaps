@@ -11,6 +11,10 @@ struct ItineraryCard: View {
     let isSelected: Bool
     /// Accessibility identifier stem; the index is appended.
     var identifierPrefix = "directions.itinerary"
+    /// The swipeable cards' size: when on one line, the legs on one line
+    /// (route numbers only, walks dropped first if they do not fit). Cards
+    /// that wrapped their legs over three lines did not fit at half height.
+    var compact = false
     let onSelect: () -> Void
 
     var body: some View {
@@ -21,18 +25,28 @@ struct ItineraryCard: View {
                         Text(DirectionsFormat.minutes(itinerary.durationSeconds))
                             .font(.title2.weight(.bold))
                             .monospacedDigit()
-                        Text(DirectionsFormat.departureLine(itinerary))
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Text(DirectionsFormat.arrivalLine(itinerary))
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                        if compact {
+                            Text(DirectionsFormat.departureLine(itinerary) + " · "
+                                 + DirectionsFormat.arrivalLine(itinerary).lowercased())
+                                .font(.subheadline)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        } else {
+                            Text(DirectionsFormat.departureLine(itinerary))
+                                .font(.subheadline)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Text(DirectionsFormat.arrivalLine(itinerary))
+                                .font(.subheadline)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer(minLength: 8)
-                    StepsMark()
+                    StepsMark(compact: compact)
                 }
                 HStack(spacing: 6) {
                     Text(DirectionsFormat.summary(walkSeconds: itinerary.walkSeconds,
@@ -47,7 +61,11 @@ struct ItineraryCard: View {
                         LiveBadge()
                     }
                 }
-                ModeChipStrip(legs: itinerary.legs)
+                if compact {
+                    CompactLegStrip(legs: itinerary.legs)
+                } else {
+                    ModeChipStrip(legs: itinerary.legs)
+                }
             }
             .padding(12)
             // Fills the height it is given, so cards side by side in the
@@ -101,16 +119,28 @@ struct ReasonChip: View {
 /// The card's "Steps" mark: says what a tap does. Part of the card's
 /// button, not a button of its own.
 private struct StepsMark: View {
+    var compact = false
+
     var body: some View {
-        VStack(spacing: 2) {
-            Image(systemName: "chevron.forward.2")
-                .font(.body.weight(.semibold))
-            Text("Steps")
+        Group {
+            if compact {
+                HStack(spacing: 3) {
+                    Text("Steps")
+                    Image(systemName: "chevron.forward.2")
+                }
                 .font(.caption.weight(.semibold))
+            } else {
+                VStack(spacing: 2) {
+                    Image(systemName: "chevron.forward.2")
+                        .font(.body.weight(.semibold))
+                    Text("Steps")
+                        .font(.caption.weight(.semibold))
+                }
+            }
         }
         .foregroundStyle(.tint)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.vertical, compact ? 5 : 8)
         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityHidden(true)
     }
