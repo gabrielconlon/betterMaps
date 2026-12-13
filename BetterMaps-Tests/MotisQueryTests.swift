@@ -173,7 +173,8 @@ final class MotisQueryTests: XCTestCase {
 
         req.walkToleranceOverrideMinutes = 5
         XCTAssertEqual(try items(MotisQuery.url(for: req))["maxPreTransitTime"], "300")
-        XCTAssertEqual(q.count, 11, "overrides add no query items")
+        let baseline = try items(MotisQuery.url(for: request(prefs(walk: 10))))
+        XCTAssertEqual(q.count, baseline.count, "overrides add no query items")
     }
 
     func testNoWalkLimitSendsNinetyMinutes() throws {
