@@ -102,7 +102,7 @@ struct WelcomeGettingAroundPage: View {
             WelcomePageHeader(
                 systemImage: "figure.walk",
                 headline: "Getting around",
-                copy: "How far you'll walk, which networks to ride, and whether to offer cycling.\nSet once; change any trip from the Options row."
+                copy: "How far you'll walk, which networks to ride, and whether to offer cycling.\nSet once; change any trip with Walk, Transit and Cycle (pick more than one to mix them) or the Options row."
             )
             WelcomeCard {
                 DirectionsSettingsControls(prefs: prefs, onChange: onChange)

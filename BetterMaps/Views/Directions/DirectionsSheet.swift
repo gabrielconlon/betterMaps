@@ -2,10 +2,13 @@ import SwiftUI
 import SwiftData
 import CoreLocation
 
-/// The directions sheet: from / to, when, the travel options (folded), then
-/// the journeys found. Picking one swaps the list for its timeline and draws
-/// it on the map. Everything lives in this one sheet: the endpoint picker
-/// replaces the content rather than stacking another sheet.
+/// The directions sheet: from / to, how to travel (Walk, Transit, Cycle, any
+/// combination), when, the travel options (folded), then the journeys found.
+/// Below full height the journeys are cards to swipe through, each drawn on
+/// the map as it comes into view; at full height they are a list. Tapping
+/// one swaps the journeys for its steps. Everything lives in this one sheet:
+/// the endpoint picker replaces the content rather than stacking another
+/// sheet.
 struct DirectionsSheet: View {
     let model: DirectionsViewModel
     /// An option was picked: the host drops the sheet so the map shows it.
@@ -14,6 +17,9 @@ struct DirectionsSheet: View {
     let onOpenInAppleMaps: (_ name: String, _ coordinate: CLLocationCoordinate2D) -> Void
     /// The endpoint picker opened: the host raises the sheet for the keyboard.
     var onEditEndpoints: () -> Void = {}
+    /// The sheet is at full height (always, on the Mac): the journeys show
+    /// as a list rather than as cards to swipe.
+    var isExpanded = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var editing: DirectionsEndpointPicker.Which?
@@ -34,9 +40,10 @@ struct DirectionsSheet: View {
                     )
                 } else {
                     header
-                    if let selected = model.selectedItinerary {
+                    if model.showsSteps, let selected = model.selectedItinerary {
                         selectedView(selected)
                     } else {
+                        TravelModePicker(selected: model.segments, onToggle: model.toggle(_:))
                         planningView
                     }
                     DirectionsAttributionFooter()
@@ -126,7 +133,8 @@ struct DirectionsSheet: View {
 
         DisclosureGroup(isExpanded: $showsOptions) {
             VStack(alignment: .leading, spacing: 4) {
-                DirectionsTripControls(prefs: model.prefs, onChange: model.apply(_:))
+                // Cycling on or off is the mode picker's Cycle segment.
+                DirectionsTripControls(prefs: model.prefs, onChange: model.apply(_:), showsCycleToggle: false)
             }
             .padding(.top, 4)
         } label: {
@@ -211,14 +219,14 @@ struct DirectionsSheet: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     StatusView(status: .loading("Updating…"))
-                    itineraryList.opacity(0.55)
+                    journeys.opacity(0.55)
                 }
             }
 
         case .results:
             VStack(spacing: 8) {
                 lateWarnings
-                itineraryList
+                journeys
             }
 
         case .empty(let suggestRelaxWalk, let suggestTransfers):
@@ -264,18 +272,37 @@ struct DirectionsSheet: View {
         }
     }
 
+    /// Cards to swipe below full height, a list at full height.
+    @ViewBuilder
+    private var journeys: some View {
+        Group {
+            if isExpanded {
+                itineraryList
+            } else {
+                RouteCardPager(itineraries: model.itineraries, selectedId: model.selectedId,
+                               onFocus: { model.select($0) },
+                               onOpen: openSteps)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("directions.results")
+    }
+
+    /// Every journey, the one drawn on the map outlined.
     private var itineraryList: some View {
         VStack(spacing: 8) {
             ForEach(Array(model.itineraries.enumerated()), id: \.element.id) { index, itinerary in
                 ItineraryCard(itinerary: itinerary, index: index,
                               isSelected: itinerary.id == model.selectedId) {
-                    model.select(itinerary)
-                    onSelectItinerary()
+                    openSteps(itinerary)
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("directions.results")
+    }
+
+    private func openSteps(_ itinerary: Itinerary) {
+        model.openSteps(itinerary)
+        onSelectItinerary()
     }
 
     /// Arriving by a time: one warning per network that cannot make it, with
@@ -300,8 +327,7 @@ struct DirectionsSheet: View {
                     ItineraryCard(itinerary: late.itinerary, index: index,
                                   isSelected: late.itinerary.id == model.selectedId,
                                   identifierPrefix: "directions.late") {
-                        model.select(late.itinerary)
-                        onSelectItinerary()
+                        openSteps(late.itinerary)
                     }
                 }
             }
@@ -334,7 +360,7 @@ struct DirectionsSheet: View {
     @ViewBuilder
     private func selectedView(_ itinerary: Itinerary) -> some View {
         Button {
-            model.clearSelection()
+            model.closeSteps()
         } label: {
             Label("All journeys", systemImage: "chevron.left")
                 .font(.subheadline.weight(.semibold))

@@ -68,6 +68,22 @@ final class MotisQueryTests: XCTestCase {
         XCTAssertEqual(q["maxDirectTime"], "2700")
     }
 
+    func testCycleAndTransitTogetherCycleToTheFirstStop() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(bike: true))))
+        XCTAssertEqual(q["preTransitModes"], "WALK,BIKE")
+        XCTAssertFalse(q.keys.contains("postTransitModes"), "the bike is left at the first stop")
+    }
+
+    func testCycleWithoutTransitLeavesPreTransitAlone() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(modes: [], bike: true))))
+        XCTAssertFalse(q.keys.contains("preTransitModes"))
+    }
+
+    func testTransitWithoutCycleWalksToTheFirstStop() throws {
+        let q = try items(MotisQuery.url(for: request(prefs(bike: false))))
+        XCTAssertFalse(q.keys.contains("preTransitModes"))
+    }
+
     func testBikeOffWalksOnlyWithoutDirectCap() throws {
         let q = try items(MotisQuery.url(for: request(prefs(bike: false))))
         XCTAssertEqual(q["directModes"], "WALK")
@@ -157,7 +173,8 @@ final class MotisQueryTests: XCTestCase {
 
         req.walkToleranceOverrideMinutes = 5
         XCTAssertEqual(try items(MotisQuery.url(for: req))["maxPreTransitTime"], "300")
-        XCTAssertEqual(q.count, 11, "overrides add no query items")
+        let baseline = try items(MotisQuery.url(for: request(prefs(walk: 10))))
+        XCTAssertEqual(q.count, baseline.count, "overrides add no query items")
     }
 
     func testNoWalkLimitSendsNinetyMinutes() throws {

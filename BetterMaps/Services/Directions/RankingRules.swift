@@ -257,6 +257,11 @@ enum RankingRules {
         !itinerary.legs.isEmpty && itinerary.legs.allSatisfy { $0.mode == .bike }
     }
 
+    /// Every leg is a walk: the walk-the-whole-way option.
+    static func isWalkOnly(_ itinerary: Itinerary) -> Bool {
+        !itinerary.legs.isEmpty && itinerary.legs.allSatisfy { $0.mode == .walk }
+    }
+
     /// Rides only Luas/DART/Rail, with the walks at either end inside the
     /// user's ceiling.
     static func isPinnedRail(_ itinerary: Itinerary, context: RankingContext) -> Bool {

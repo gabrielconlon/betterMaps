@@ -44,6 +44,21 @@ final class DirectionsFormatTests: XCTestCase {
         XCTAssertTrue(range.contains("–"))
     }
 
+    func testDepartureAndArrivalLines() {
+        let walk = leg(.walk, minutes: 4)
+        let bus = leg(.bus, minutes: 20, route: "39A")
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(30 * 60)
+        let transit = Itinerary(id: "t", legs: [walk, bus], start: start, end: end,
+                                durationSeconds: 1800, transfers: 0, walkSeconds: 240, bikeSeconds: 0)
+        XCTAssertEqual(DirectionsFormat.departureLine(transit), "Bus 39A at \(DirectionsFormat.clock(bus.start))")
+        XCTAssertEqual(DirectionsFormat.arrivalLine(transit), "Arrive \(DirectionsFormat.clock(end))")
+
+        let onFoot = Itinerary(id: "w", legs: [walk], start: start, end: end,
+                               durationSeconds: 240, transfers: 0, walkSeconds: 240, bikeSeconds: 0)
+        XCTAssertEqual(DirectionsFormat.departureLine(onFoot), "Leave at \(DirectionsFormat.clock(start))")
+    }
+
     func testDistance() {
         XCTAssertEqual(DirectionsFormat.distance(240), "240 m")
         XCTAssertEqual(DirectionsFormat.distance(243), "240 m")

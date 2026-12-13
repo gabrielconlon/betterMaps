@@ -90,6 +90,10 @@ struct MapScreen: View {
     /// peek height so the drawn journey shows.
     @State private var directionsDetent: PresentationDetent = .medium
     static let directionsPeek: PresentationDetent = .fraction(0.3)
+    /// Height of the open map card (directions, a stop, a place), measured
+    /// from inside it, so the locate button can sit on its top edge as it
+    /// does on the search sheet's. 0 when none is open.
+    @State private var routerSheetHeight: CGFloat = 0
     /// Set by the map's Directions chip so the sheet reopens on the search
     /// already drawn instead of starting it over (`DirectionsViewModel.resume`).
     @State private var resumingDirections = false
@@ -258,7 +262,8 @@ struct MapScreen: View {
                       onToggleLayers: { setLayersPanel(open: !isLayersPanelOpen) },
                       draftChip: draftChip,
                       canLocateUser: canLocateUser,
-                      onRequestLocation: locateUser)
+                      onRequestLocation: locateUser,
+                      showsLocateButton: Self.locateRidesOnSheet == false)
                 .animation(.easeInOut(duration: 0.2), value: draftStore.hasDraft)
 
             bottomRouteChip
@@ -280,12 +285,15 @@ struct MapScreen: View {
             // grabbers and overlapping panels.
             BottomSheet(detent: $sheetDetent,
                         onSettledHeightChange: { sheetHeight = $0 },
+                        topTrailingAccessory: Self.locateRidesOnSheet ? AnyView(locateButton) : nil,
                         header: { sheetHeader },
                         content: { sheetContent })
                 .opacity(isRouterSheetOpen ? 0 : 1)
                 .allowsHitTesting(!isRouterSheetOpen)
                 .accessibilityHidden(isRouterSheetOpen)
                 .animation(.easeInOut(duration: 0.2), value: isRouterSheetOpen)
+
+            cardLocateButton
 
             // Toast host: clear and untouchable itself, its toast sits just
             // above the sheet.
@@ -332,7 +340,7 @@ struct MapScreen: View {
             directions.attach(context: modelContext)
             directions.isPresented = true
             if resumingDirections, destination == directions.destination {
-                directionsDetent = directions.selectedId == nil ? .medium : Self.directionsPeek
+                directionsDetent = directions.showsSteps ? Self.directionsPeek : .medium
                 directions.resume()
             } else {
                 directionsDetent = .medium
@@ -409,6 +417,14 @@ struct MapScreen: View {
             sheetContent(for: sheet)
                 .environment(toastCenter)
                 .environment(\.mapCenter, settledMapCenter)
+                .background {
+                    // The card's own height, for the locate button riding on it.
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { routerSheetHeight = proxy.size.height }
+                            .onChange(of: proxy.size.height) { _, height in routerSheetHeight = height }
+                    }
+                }
         }
         .fullScreenCover(item: $viewModel.drawTrailRequest) { request in
             trailEditor(for: request)
@@ -456,6 +472,7 @@ struct MapScreen: View {
     /// the Settings sheet has gone, so the two never stack. The completed
     /// flag stays true: closing the app mid-way must not bring it back.
     private func routerSheetDismissed() {
+        routerSheetHeight = 0
         openPendingTrailEdit()
         if pendingWelcome {
             pendingWelcome = false
@@ -587,6 +604,52 @@ struct MapScreen: View {
                                     onClear: { transitStore.clearHighlightedRoute() })
     }
 
+    /// The directions card is pulled up to full height: its journeys show
+    /// as a list instead of cards to swipe, as Apple Maps does. Always on
+    /// the Mac, whose card does not change height.
+    private var directionsListShown: Bool {
+        #if targetEnvironment(macCatalyst)
+        return true
+        #else
+        return directionsDetent == .large
+        #endif
+    }
+
+    // MARK: - Locate button
+
+    /// On iPhone and iPad the locate button rides on the top edge of the
+    /// bottom sheet, bottom right, and slides with it (Apple Maps' place for
+    /// it; Gabe, 2026-12-13). The Mac has no sliding sheet and keeps it at
+    /// the top of the map.
+    static var locateRidesOnSheet: Bool {
+        #if targetEnvironment(macCatalyst)
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    private var locateButton: some View {
+        MapLocateButton(mapScope: mapScope, canLocateUser: canLocateUser, onRequestLocation: locateUser)
+    }
+
+    /// The locate button on a map card's top edge (directions, a stop, a
+    /// place), standing in for the one on the search sheet, which hides
+    /// under the card. Gone once the card is taller than about half the
+    /// screen, where it would float over the card's own content.
+    @ViewBuilder
+    private var cardLocateButton: some View {
+        if Self.locateRidesOnSheet, viewModel.activeSheet?.isMapCard == true,
+           routerSheetHeight > 0, routerSheetHeight < store.mapSize.height * 0.6 {
+            locateButton
+                .padding(.trailing, 12)
+                .padding(.bottom, routerSheetHeight + 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.25), value: routerSheetHeight)
+        }
+    }
+
     /// The route / directions chip, just above the search sheet's bar rather
     /// than under the Layers button: it belongs with the search it stands
     /// for, and up top it hid the north of the route (Gabe, 2026-11-29).
@@ -597,6 +660,8 @@ struct MapScreen: View {
         if let routeChip, sheetDetent != .expanded, !isRouterSheetOpen, !isLayersPanelOpen {
             routeChip
                 .padding(.horizontal, 12)
+                // Clear of the locate button on the sheet's trailing edge.
+                .padding(.trailing, Self.locateRidesOnSheet ? 52 : 0)
                 .padding(.bottom, sheetHeight + 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .transition(.opacity)
@@ -633,11 +698,10 @@ struct MapScreen: View {
         #if targetEnvironment(macCatalyst)
         let covered: CGFloat = 0
         #else
-        // A picked option drops the card to its peek; otherwise it sits at
-        // medium (about half the screen). At large the map is hidden anyway,
-        // so frame for medium, where it lands next.
-        let covered: CGFloat = transitStore.drawnItinerary != nil || directionsDetent == Self.directionsPeek
-            ? 0.3 : 0.5
+        // An option's steps drop the card to its peek; otherwise it sits at
+        // medium (about half the screen), swiped cards included. At large
+        // the map is hidden anyway, so frame for medium, where it lands next.
+        let covered: CGFloat = directionsDetent == Self.directionsPeek ? 0.3 : 0.5
         #endif
         // The top clears the Layers / locate buttons and the route chip.
         let insets = DirectionsCamera.Insets(top: 110, leading: 32,
@@ -1084,7 +1148,8 @@ struct MapScreen: View {
                 onOpenInAppleMaps: { name, coordinate in
                     PlaceActionRow.openInAppleMaps(name: name, coordinate: coordinate)
                 },
-                onEditEndpoints: { directionsDetent = .large }
+                onEditEndpoints: { directionsDetent = .large },
+                isExpanded: directionsListShown
             )
             .presentationDetents([Self.directionsPeek, .medium, .large], selection: $directionsDetent)
             .presentationDragIndicator(.visible)
