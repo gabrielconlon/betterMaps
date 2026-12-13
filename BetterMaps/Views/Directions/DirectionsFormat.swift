@@ -59,6 +59,12 @@ enum DirectionsFormat {
         return "Leave at \(clock(itinerary.start))"
     }
 
+    /// The compact card's departure: when the first ride leaves, or when to
+    /// set off for a journey with no ride ("Leaves 10:12").
+    static func leavesLine(_ itinerary: Itinerary) -> String {
+        "Leaves \(clock(itinerary.transitLegs.first?.start ?? itinerary.start))"
+    }
+
     /// "Arrive 10:53".
     static func arrivalLine(_ itinerary: Itinerary) -> String {
         "Arrive \(clock(itinerary.end))"

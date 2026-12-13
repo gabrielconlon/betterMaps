@@ -17,6 +17,8 @@ struct ItineraryCard: View {
     var compact = false
     let onSelect: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
@@ -26,15 +28,24 @@ struct ItineraryCard: View {
                             .font(.title2.weight(.bold))
                             .monospacedDigit()
                         if compact {
-                            Text(DirectionsFormat.departureLine(itinerary) + " · "
-                                 + DirectionsFormat.arrivalLine(itinerary).lowercased())
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                // One line at the usual sizes; at larger text it
-                                // wraps rather than cutting off the arrival.
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
+                            // No route name here: the chips below name it, and
+                            // beside the Steps mark it cut off the arrival.
+                            // At accessibility sizes the two go on lines of
+                            // their own.
+                            Group {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    Text(DirectionsFormat.leavesLine(itinerary))
+                                    Text(DirectionsFormat.arrivalLine(itinerary))
+                                } else {
+                                    Text(DirectionsFormat.leavesLine(itinerary) + " · "
+                                         + DirectionsFormat.arrivalLine(itinerary).lowercased())
+                                        .lineLimit(2)
+                                }
+                            }
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         } else {
                             Text(DirectionsFormat.departureLine(itinerary))
                                 .font(.subheadline)
