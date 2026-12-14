@@ -102,12 +102,17 @@ struct DirectionsEndpointPicker: View {
                                      shape: .rounded,
                                      subtitle: stop.code.map { "\(stop.kind.displayName) · Stop \($0)" } ?? stop.kind.displayName)
                     }
-                    ForEach(Array(searchState.searchResults.prefix(8).enumerated()), id: \.offset) { _, item in
-                        // `MKMapItem` is converted here; it is not Sendable.
-                        resultButton(DirectionsEndpoint(name: item.name ?? "Place", coordinate: item.placemark.coordinate),
-                                     icon: "magnifyingglass", color: .gray, shape: .circle,
-                                     subtitle: [item.placemark.thoroughfare, item.placemark.locality]
-                                        .compactMap { $0 }.joined(separator: ", "))
+                    ForEach(Array(searchState.poiRows.prefix(8).enumerated()), id: \.offset) { _, row in
+                        switch row {
+                        case .item(let item):
+                            // `MKMapItem` is converted here; it is not Sendable.
+                            resultButton(DirectionsEndpoint(name: item.name ?? "Place", coordinate: item.placemark.coordinate),
+                                         icon: "magnifyingglass", color: .gray, shape: .circle,
+                                         subtitle: [item.placemark.thoroughfare, item.placemark.locality]
+                                            .compactMap { $0 }.joined(separator: ", "))
+                        case .completion(let completion):
+                            completionButton(completion)
+                        }
                     }
                 }
             } else if searchState.isSearching {
@@ -123,6 +128,22 @@ struct DirectionsEndpointPicker: View {
                                         userLocation: userLocation)
         }
         .onAppear { isFocused = true }
+    }
+
+    /// A type-ahead row is looked up when picked; it has no coordinate yet.
+    private func completionButton(_ completion: MKLocalSearchCompletion) -> some View {
+        Button {
+            Task {
+                guard let item = await searchState.resolve(completion) else { return }
+                onPick(DirectionsEndpoint(name: item.name ?? completion.title,
+                                          coordinate: item.placemark.coordinate))
+            }
+        } label: {
+            SearchResultRow(icon: "magnifyingglass", iconColor: .gray, iconShape: .circle,
+                            title: completion.title, subtitle: completion.subtitle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(which == .origin ? "Sets the starting point" : "Sets the destination")
     }
 
     private func resultButton(_ endpoint: DirectionsEndpoint, icon: String, color: Color,
