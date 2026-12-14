@@ -2,8 +2,9 @@ import SwiftUI
 import MapKit
 import SwiftData
 
-/// Search results inside the sheet: saved places, routes, stops and nearby
-/// Apple Maps results, at most five per section with a "Show all" row.
+/// Search results inside the sheet: saved places, routes, stops and Apple
+/// Maps' list of matching places, at most five per section with a
+/// "Show all" row.
 struct SheetSearchResults: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \FavoriteTransitRoute.sortOrder) private var favoriteRoutes: [FavoriteTransitRoute]
@@ -60,8 +61,11 @@ struct SheetSearchResults: View {
                 stopRow(stop)
             }
         case .pois:
-            resultSection(section, title: "Nearby", items: searchState.searchResults.map(POIItem.init)) { poi in
-                poiRow(poi.item)
+            resultSection(section, title: "Nearby", items: searchState.poiRows.map(POIItem.init)) { poi in
+                switch poi.row {
+                case .item(let item): poiRow(item)
+                case .completion(let completion): completionRow(completion)
+                }
             }
         }
     }
@@ -170,6 +174,33 @@ struct SheetSearchResults: View {
         }
     }
 
+    /// A type-ahead row has no coordinate yet: it is looked up on tap.
+    private func completionRow(_ completion: MKLocalSearchCompletion) -> some View {
+        HStack(spacing: 0) {
+            Button {
+                Task { if let item = await searchState.resolve(completion) { onSelectPOI(item) } }
+            } label: {
+                SearchResultRow(icon: "magnifyingglass", iconColor: .gray, iconShape: .circle,
+                                title: completion.title, subtitle: completion.subtitle)
+            }
+            .buttonStyle(.plain)
+            Button {
+                Task {
+                    guard let item = await searchState.resolve(completion) else { return }
+                    onDirections(DirectionsEndpoint(name: item.name ?? completion.title,
+                                                    coordinate: item.placemark.coordinate))
+                }
+            } label: {
+                Image(systemName: "arrow.triangle.turn.up.right.diamond")
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Directions to \(completion.title)")
+        }
+    }
+
     // MARK: - Pinned routes
 
     private func toggleFavoriteRoute(_ route: TransitRoute) {
@@ -184,10 +215,16 @@ struct SheetSearchResults: View {
     }
 }
 
-/// `MKMapItem` is not `Identifiable`; wraps it by object identity.
+/// Neither `MKMapItem` nor `MKLocalSearchCompletion` is `Identifiable`;
+/// wraps either by object identity.
 private struct POIItem: Identifiable {
-    let item: MKMapItem
-    var id: ObjectIdentifier { ObjectIdentifier(item) }
+    let row: SearchState.POIRow
+    var id: ObjectIdentifier {
+        switch row {
+        case .item(let item): ObjectIdentifier(item)
+        case .completion(let completion): ObjectIdentifier(completion)
+        }
+    }
 }
 
 /// Icon + title + subtitle, 52pt minimum.

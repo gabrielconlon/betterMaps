@@ -7,6 +7,8 @@ import Observation
 class SearchState {
     var searchText: String = ""
     var searchResults: [MKMapItem] = []
+    /// Apple Maps' type-ahead rows for what is typed (`PlaceCompleter`).
+    var completions: [MKLocalSearchCompletion] = []
     var placeSearchResults: [Place] = []
     var transitSearchResults: [TransitStop] = []
     var routeSearchResults: [TransitRoute] = []
@@ -17,6 +19,31 @@ class SearchState {
     var hasAnyResults: Bool {
         !placeSearchResults.isEmpty || !transitSearchResults.isEmpty
             || !routeSearchResults.isEmpty || !searchResults.isEmpty
+            || !completions.isEmpty
+    }
+
+    typealias POIRow = PlaceSuggestion<MKLocalSearchCompletion, MKMapItem>
+
+    /// The Apple Maps rows: the type-ahead list with full search results
+    /// folded in (see `PlaceSuggestion.merge`).
+    var poiRows: [POIRow] {
+        let origin = lastLocation.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        return POIRow.merge(completions: completions, title: \.title,
+                            items: searchResults, name: \.name,
+                            distance: { item in origin.map { item.placemark.location?.distance(from: $0) ?? .infinity } })
+    }
+
+    @ObservationIgnored private let completer = PlaceCompleter()
+    @ObservationIgnored private var lastLocation: CLLocationCoordinate2D?
+
+    init() {
+        completer.onResults = { [weak self] fragment, results in
+            guard let self else { return }
+            // A list for a fragment that is no longer typed would flash
+            // stale rows under the new text.
+            guard fragment == self.searchText.trimmingCharacters(in: .whitespaces) else { return }
+            self.completions = results
+        }
     }
 
     /// Cancellable task for debounced live search
@@ -86,6 +113,7 @@ class SearchState {
         // Search Apple Maps POIs (network call)
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
+        request.resultTypes = [.pointOfInterest, .address]
         if let userLocation {
             request.region = MKCoordinateRegion(
                 center: userLocation,
@@ -110,6 +138,18 @@ class SearchState {
         !Task.isCancelled && searchText.trimmingCharacters(in: .whitespaces) == query
     }
 
+    /// Looks up the place behind a type-ahead row when it is tapped: one
+    /// `MKLocalSearch` for that row, not one per row as the list is shown.
+    func resolve(_ completion: MKLocalSearchCompletion) async -> MKMapItem? {
+        let search = CancellableSearch(MKLocalSearch(request: MKLocalSearch.Request(completion: completion)))
+        let response = await withTaskCancellationHandler {
+            try? await search.start()
+        } onCancel: {
+            search.cancel()
+        }
+        return response?.mapItems.first
+    }
+
     // MARK: - Debounced Live Search
 
     /// Call on every keystroke — debounces 300ms then runs performSearch.
@@ -119,9 +159,15 @@ class SearchState {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             showSearchResults = false
             isSearching = false
+            completions = []
+            completer.cancel()
             return
         }
         isSearching = true
+        // The completer is made for a call per keystroke and throttles
+        // itself, so it skips the debounce.
+        lastLocation = userLocation
+        completer.update(fragment: text.trimmingCharacters(in: .whitespaces), near: userLocation)
         liveSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -178,6 +224,8 @@ class SearchState {
         isSearching = false
         searchText = ""
         searchResults = []
+        completions = []
+        completer.cancel()
         placeSearchResults = []
         transitSearchResults = []
         routeSearchResults = []
