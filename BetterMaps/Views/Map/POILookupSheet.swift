@@ -6,6 +6,9 @@ import MapKit
 /// (`POIAddToLayerView`) or an empty state. Nothing floats over the map.
 struct POILookupSheet: View {
     let coordinate: CLLocationCoordinate2D
+    /// Set when the tap landed on one of Apple's labelled places: that place
+    /// is looked up, not the nearest one to `coordinate`.
+    var feature: MapFeature? = nil
     let onDismiss: () -> Void
     var onDirections: (DirectionsEndpoint) -> Void = { _ in }
     var onOpenStop: (TransitStop) -> Void = { _ in }
@@ -41,7 +44,12 @@ struct POILookupSheet: View {
             }
         }
         .task {
-            let item = await POILookup.nearestItem(to: coordinate)
+            let item: MKMapItem?
+            if let feature {
+                item = await POILookup.item(for: feature)
+            } else {
+                item = await POILookup.nearestItem(to: coordinate)
+            }
             guard !Task.isCancelled else { return }
             phase = item.map(Phase.found) ?? .nothing
         }
